@@ -796,3 +796,4 @@ tr.row-archived td { opacity: .65; }
 
 /* ---------- the IM logo (a white round badge: it sits on any background) ---------- */
 .brand img { border-radius: 50%; box-shadow: 0 0 0 1px var(--border-subtle); }
+.tt-branch { color: var(--text); font-weight: 600; }

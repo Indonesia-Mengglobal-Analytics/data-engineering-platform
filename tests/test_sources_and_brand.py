@@ -326,7 +326,8 @@ def test_site_exports_a_real_spreadsheet_and_shows_impact_first():
     js = (ROOT / "site" / "assets" / "app.js").read_text()
     for needle in ('data-export="xlsx"', "async function buildXlsx", "xl/media/image1.png", "_xlnm._FilterDatabase", "plainCell(",   # workbook with logo, safe cells
                    "function removeImpactHtml", "function restoreImpactHtml", "function candidateImpactHtml", "function addSourceDialog",
-                   "TREE.focus", "assets/flags/", "function loadBrand"):
+                   "TREE.focus", "assets/flags/", "function loadBrand",
+                   "const affected = (lay) =>", "TREE.follow", "Tree branches"):                    # People affected follows the open branches
         assert needle in js, needle
     assert "confirm(" not in js, "source changes use the impact dialog, not a bare confirm()"
     logo = (ROOT / "site" / "assets" / "logo.png").read_bytes()               # one file: sign-in, top bar, tab icon, tree root, workbook

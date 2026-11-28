@@ -178,8 +178,11 @@ outline and counted separately. When the people found have no place in a view (s
 Mentorship), the tree says so and offers **Show by role** instead of an empty canvas. The **Source sheet** filter
 lists the people of one source, or only those who are in no other source.
 
-**Table and spreadsheet.** Under the tree, the table has a tab for the people in view (**People affected**) and one per
-level of the tree. **Download spreadsheet (.xlsx)** saves a real Excel workbook built in the browser, with the IM logo,
+**Table and spreadsheet.** Under the tree, the table has a tab for the people the tree shows (**People affected**) and
+one per level of the tree. People affected follows the tree: open a branch and it lists the people of that branch, so
+its count is the number on the node you opened (two open branches: the people of both). With nothing opened it is
+everyone in the tree view, which is the number on the root. **List everyone in this view** switches the narrowing
+off, and an export of the tab carries the branch names in its About sheet. **Download spreadsheet (.xlsx)** saves a real Excel workbook built in the browser, with the IM logo,
 a frozen header with filters, numbers as numbers, links as links, every column (26, the table shows 11) and an
 **About** sheet (view, filters, when the data was built, how to handle it). It opens in Excel, Numbers and Google
 Sheets (File → Import → Upload). **Open in Google Sheets** copies the table and opens a new sheet to paste into;

@@ -1524,6 +1524,7 @@
     field: "", univ: "", tsorts: {}, ttab: "people", tpage: 1,
     // focus: one person picked from the search (the tree and the table show only them). src: people of one source sheet.
     focus: null, src: "", srcOnly: false, redraw: null,
+    follow: true,   // the People affected table lists the people of the branches open in the tree
   };
   const TREE_FILTER_DEFAULTS = () => ({ q: "", roles: new Set(), regions: new Set(), province: "", lives: "any", country: "", minEvents: 0, mentored: false,
     yearFrom: "", yearTo: "", origin: "", minYears: 0, linked: false, dupOnly: false, mdiv: "", mpos: "", mlevel: "", field: "", univ: "", focus: null, src: "", srcOnly: false });
@@ -2225,8 +2226,26 @@
     ];
     // Columns shown on screen (all of them go to the spreadsheet).
     const PEOPLE_SHOWN = ["name", "roles", "field", "univ", "study", "target", "position", "city", "yrs", "ev", "mm"];
+    // People affected follow the tree: they are the people in the branches that are open (the deepest open node of
+    // each branch). With nothing opened below the first level it is everyone in the current view, filters and search.
+    let aff = { people: [], branches: [], inView: 0, inTree: 0, narrowed: false, canFollow: false };
+    const affected = (lay) => {
+      const inView = treeFilter(dir);
+      // Some views hold only part of the people in view (Mentorship: those with a pair): the root's count is the list.
+      const root = lay.nodes[0];
+      const inTree = root && root.n.children.size ? inView.filter((x) => root.n.people.has(x.i)) : inView;
+      const open = lay.nodes.filter((it) => it.n.kind !== "root" && it.kids.length);
+      const tips = open.filter((it) => !it.kids.some((k) => k.kids.length));
+      const base = { people: inTree, branches: tips.map((it) => [...pathOf(it), it.n.label].join(" › ")), inView: inView.length, inTree: inTree.length, narrowed: false, canFollow: false };
+      if (!tips.length) return base;
+      const ids = new Set();
+      tips.forEach((it) => it.n.people.forEach((i) => ids.add(i)));
+      const people = inTree.filter((x) => ids.has(x.i));
+      if (people.length === inTree.length) return base;            // the open branches already hold everyone in the tree
+      return TREE.follow ? { ...base, people, narrowed: true, canFollow: true } : { ...base, canFollow: true };
+    };
     const tableTabs = (lay) => {
-      const tabs = [{ id: "people", label: "People affected", count: treeFilter(dir).length }];
+      const tabs = [{ id: "people", label: "People affected", count: aff.people.length }];
       const byDepth = new Map();
       for (const it of lay.nodes) {
         if (["root", "more", "person"].includes(it.n.kind)) continue;
@@ -2245,7 +2264,7 @@
     const pathOf = (it) => { const out = []; let x = it.parent; while (x && x.n.kind !== "root") { out.unshift(x.n.label); x = x.parent; } return out; };
     const tableData = (tab) => {
       if (tab.id === "people") {
-        const rows = treeFilter(dir).map((p) => ({ p }));
+        const rows = aff.people.map((p) => ({ p }));
         return { cols: PEOPLE_COLS.map((c) => ({ ...c, get: (r) => c.val(r.p), cell: c.html ? (r) => c.html(r.p) : null,
           // People with no name sort after everyone else, by email.
           sortVal: c.key === "name" ? (r) => (r.p.unnamed ? `\uffff${r.p.email}` : r.p.name) : null })), shown: PEOPLE_SHOWN, rows, kind: "people" };
@@ -2270,6 +2289,7 @@
         ["Environment", D.people?.workflow?.environment_label || D.people?.workflow?.environment || "–"],
         ["Tree view", view], ["Table", tab.label], ["Rows", fmtInt(data.rows.length)], ["Columns", String(data.cols.length)],
         ["Search and filters", filters.length ? filters.join(" · ") : "None: everyone in people gold"],
+        ...(data.kind === "people" ? [["Tree branches", aff.narrowed ? aff.branches.join("; ") : "All: no branch of the tree narrows this list"]] : []),
         ["Person key", "One row per person: records are merged by normalized email (Gmail dots and +tags removed)."],
         ["Email column", "Filled only for people with no name in any source; everyone else is identified by name."],
         ["Handling", "Contains names of real people. Keep it inside Indonesia Mengglobal and delete copies you no longer need."]];
@@ -2279,6 +2299,7 @@
     const drawTable = (lay) => {
       const box = $("#tree-table");
       if (!box) return;
+      aff = affected(lay);
       const tabs = tableTabs(lay);
       if (!tabs.some((t) => t.id === TREE.ttab)) TREE.ttab = "people";
       const tab = tabs.find((t) => t.id === TREE.ttab);
@@ -2291,9 +2312,17 @@
       const slice = data.rows.slice((TREE.tpage - 1) * PAGE, TREE.tpage * PAGE);
       const shownCols = data.cols.filter((c) => data.shown.includes(c.key));
       const arrow = (k) => (sortKey.key === k ? (sortKey.dir > 0 ? " ▲" : " ▼") : "");
+      // What the People affected tab lists right now, said in words, with the way to switch.
+      const colsNote = data.cols.length > shownCols.length ? ` · ${shownCols.length} of ${data.cols.length} columns on screen, all ${data.cols.length} in the spreadsheet` : "";
+      const branchNames = aff.branches.slice(0, 2).map((b) => `<b class="tt-branch">${esc(b)}</b>`).join(", ") + (aff.branches.length > 2 ? ` and ${fmtInt(aff.branches.length - 2)} more` : "");
+      const everyone = aff.inTree < aff.inView ? `Everyone in this tree view: ${fmtInt(aff.inTree)} of the ${fmtInt(aff.inView)} people in the current filters and search` : "Everyone in the current view, filters and search";
+      const peopleHead = aff.narrowed
+        ? `People in the open ${aff.branches.length === 1 ? "branch" : "branches"} of the tree: ${branchNames} · <b class="tt-branch">${fmtInt(aff.people.length)}</b> of ${fmtInt(aff.inTree)} in this view${colsNote}. <button type="button" class="linkish" data-follow="off">List everyone in this view</button>`
+        : aff.canFollow ? `${everyone}${colsNote}. <button type="button" class="linkish" data-follow="on">List only the open ${aff.branches.length === 1 ? "branch" : "branches"} of the tree</button>`
+        : `${everyone}${colsNote}. ${aff.branches.length ? "" : "Open a branch in the tree to list only its people; "}${aff.branches.length ? "Click" : "click"} a name to open the person.`;
       box.innerHTML = `<div class="tt-tabs" role="tablist">${tabs.map((t, i) => `${i === 1 ? '<span class="tt-sep" aria-hidden="true"></span>' : ""}<button type="button" role="tab" class="tt-tab ${t.id === tab.id ? "on" : ""}" data-ttab="${t.id}" aria-selected="${t.id === tab.id}">
           ${t.id === "people" ? icon("people", 12) : `<span class="tt-lvl">${t.depth}</span>`} ${esc(t.label)} <span class="tt-n">${fmtInt(t.count)}</span></button>`).join("")}</div>
-        <div class="tt-head"><span class="muted small">${data.kind === "people" ? `People gold for everyone in the current view, filters and search${data.cols.length > shownCols.length ? ` · ${shownCols.length} of ${data.cols.length} columns on screen, all ${data.cols.length} in the spreadsheet` : ""}. Click a name to open the person.`
+        <div class="tt-head"><span class="muted small">${data.kind === "people" ? peopleHead
             : `Level ${tab.depth} of the tree: every ${esc(tab.label.toLowerCase())} shown. Click a row to open it.`}</span>
           <span class="tt-export"><button type="button" class="btn btn-sm btn-primary" data-export="xlsx" title="Excel workbook with the IM logo: opens in Excel, Google Sheets and Numbers">${icon("ingest", 12)} Download spreadsheet (.xlsx)</button>
             <button type="button" class="btn btn-sm" data-export="sheets" title="Copies the table and opens a new Google Sheet to paste into">${icon("sheet", 12)} Open in Google Sheets</button>
@@ -2312,6 +2341,7 @@
           <span class="muted small">Page ${TREE.tpage} of ${pages} · rows ${fmtInt((TREE.tpage - 1) * PAGE + 1)}–${fmtInt(Math.min(data.rows.length, TREE.tpage * PAGE))} of ${fmtInt(data.rows.length)}</span>
           <button type="button" class="btn btn-sm" data-page="1" ${TREE.tpage >= pages ? "disabled" : ""}>Next</button></div>` : ""}`;
       $$("[data-ttab]", box).forEach((b) => b.addEventListener("click", () => { TREE.ttab = b.dataset.ttab; TREE.tpage = 1; drawTable(lay); }));
+      $$("[data-follow]", box).forEach((b) => b.addEventListener("click", () => { TREE.follow = b.dataset.follow === "on"; TREE.tpage = 1; drawTable(lay); }));
       $$("[data-sort]", box).forEach((b) => b.addEventListener("click", () => {
         const k = b.dataset.sort, num = data.cols.find((c) => c.key === k)?.num;
         TREE.tsorts = { ...(TREE.tsorts || {}), [tab.id]: sortKey.key === k ? { key: k, dir: -sortKey.dir } : { key: k, dir: num ? -1 : 1 } };
@@ -2335,7 +2365,8 @@
       const n = () => fmtInt(data.rows.length);
       const downloadXlsx = async (why = "") => {
         const blob = await buildXlsx({ title: data.kind === "people" ? "Indonesia Mengglobal · People gold" : `Indonesia Mengglobal · ${tab.label}`,
-          subtitle: [`Tree view: ${TREE_VIEWS.find(([v]) => v === TREE.view)?.[1] || TREE.view}`, activeList().join(" · ") || "everyone", `exported ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`].join("  ·  "),
+          subtitle: [`Tree view: ${TREE_VIEWS.find(([v]) => v === TREE.view)?.[1] || TREE.view}`, activeList().join(" · ") || "everyone",
+            ...(data.kind === "people" && aff.narrowed ? [`branch: ${aff.branches.slice(0, 2).join("; ")}${aff.branches.length > 2 ? ` and ${aff.branches.length - 2} more` : ""}`] : []), `exported ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`].join("  ·  "),
           cells: toCells(data), about: aboutRows(tab, data), sheet: data.kind === "people" ? "People" : tab.label });
         saveBlob(blob, `${exportName(tab)}.xlsx`);
         say(`${why}<b>${esc(exportName(tab))}.xlsx</b> downloaded: ${n()} rows, ${data.cols.length} columns, with the IM logo. Open it in Excel or Numbers, or in Google Sheets with <b>File → Import → Upload</b>.`, "ok");
@@ -2378,6 +2409,7 @@
       if (it.n.kind === "person") { showPerson(it.n.person); if (!it.n.children.size) return; }
       if (!it.n.children.size) return;
       TREE.expanded.has(it.n.key) ? collapse(it.n.key) : TREE.expanded.add(it.n.key);
+      TREE.tpage = 1;
       render();
       keepInView(it);
     };
