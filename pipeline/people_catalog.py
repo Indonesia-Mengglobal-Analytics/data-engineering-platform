@@ -145,12 +145,16 @@ def build(con, publish_directory: bool) -> dict:
         "governance": {
             "publish_directory": publish_directory,
             "files": [
-                {"file": "people.json", "holds": "Counts, overlaps, journeys, anomaly and detection summaries, lineage, catalog schema",
-                 "personal_data": "None: groups under 5 hidden"},
+                {"file": "people.json", "holds": "Counts, overlaps, journeys, anomaly and detection summaries, lineage, catalog schema; per source, "
+                 "what removing or connecting it would change (people joining or leaving, roles gained or lost)",
+                 "personal_data": "None: groups under 5 hidden; per-source impact counts are exact, like the row counts"},
                 {"file": "people_directory.json", "holds": "Names, roles, places, study, management positions, years, events, mentee counts, "
-                 "LinkedIn/profile links people gave; full email only for people with no name; masked emails in the rows to check",
+                 "which source sheets each person is in, LinkedIn/profile links people gave; full email only for people with no name; "
+                 "masked emails in the rows to check",
                  "personal_data": "Names and links" if publish_directory else "Not published (publish_directory: false)"},
                 {"file": "knowledge.json", "holds": "Ask passages built from the counts", "personal_data": "None"},
+                {"file": "brand.json", "holds": "University names found in people gold with their website and country, and the icon from "
+                 "each university's own website (fetched by the job, never by the browser)", "personal_data": "None"},
             ],
             "never": ["phone", "date of birth", "email (except people with no name)", "free-text answers"],
         },

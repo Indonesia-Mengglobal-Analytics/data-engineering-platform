@@ -4,7 +4,8 @@ name: People dataset (mentorship, events, management)
 # (dummy rows, invalid emails, broken phones, out-of-range years), merges records of the same
 # person by normalized email, and sends uncertain matches to a review queue. Rows go to the
 # lakehouse (people/*.parquet) and the PEOPLE sheet in the Shared Drive; the site only gets
-# encrypted aggregates (people.json).
+# encrypted aggregates (people.json). University logos (the icon each university publishes on its
+# own website) are fetched here, once, and kept in the encrypted brand.json.
 
 on:
   schedule:
@@ -22,7 +23,11 @@ on:
       - config/people.yml
       - config/places.yml
       - config/people_sources_state.yml
+      - config/universities.yml
       - pipeline/people_sources.py
+      - pipeline/people_impact.py
+      - pipeline/brand.py
+      - pipeline/data/**
       - pipeline/people.py
       - pipeline/people_gold.py
       - pipeline/people_lineage.py
@@ -33,6 +38,7 @@ on:
       - pipeline/seal.py
       - tests/fixtures/people/**
       - tests/test_people.py
+      - tests/test_sources_and_brand.py
       - .github/workflows/people.yml
 
 permissions:
@@ -57,7 +63,7 @@ jobs:
           cache: pip
           cache-dependency-path: pipeline/requirements.txt
       - run: pip install -r pipeline/requirements.txt pytest==8.3.4
-      - run: pytest -q tests/test_people.py
+      - run: pytest -q tests/test_people.py tests/test_sources_and_brand.py
 
   build:
     needs: test
@@ -88,7 +94,7 @@ jobs:
           BASE: ${{ steps.pages.outputs.base_url }}
         run: |
           mkdir -p previous site/data
-          for f in catalog jobs governance dashboard knowledge people people_directory; do
+          for f in catalog jobs governance dashboard knowledge people people_directory brand; do
             curl -fsSL "$BASE/data/$f.json" -o "previous/$f.json" || rm -f "previous/$f.json"
           done
           ls -la previous

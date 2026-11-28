@@ -1,5 +1,9 @@
-# People sources that are archived: not read, so they drop out of people gold, the tree, every count and the
-# lineage until restored. Managed by .github/workflows/people-sources.yml (Archive / Restore buttons on People ->
-# Lineage and People -> Sources), which commits each change here with who, when and why. Restoring a source
-# removes its entry; the next people run reads it again. Keys are the source keys in config/people.yml.
+# People sources: what is archived, and which sheets were connected from the site. Managed by
+# .github/workflows/people-sources.yml (People -> Sources on the site), which commits each change here with who,
+# when and why.
+#   archived  not read, so the source drops out of people gold, the tree, every count and the lineage until restored.
+#             Keys are source keys from config/people.yml or from `added` below.
+#   added     sheets connected from the site. stage "preview": read, kept out of people gold, impact shown on the
+#             site. stage "connected": a source like any other. Discarding removes the entry.
+added: {}
 archived: {}

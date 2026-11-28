@@ -149,18 +149,18 @@ under 5 hidden). The gold table itself is the **Gold** tab of the PEOPLE sheet (
 
 **People → Tree** is a left-to-right hierarchy with right-angle (orthogonal) edges down to people's names. Children of a
 parent share one vertical trunk, so lines never cross; branches expand and collapse with a short animation (none when the
-system asks for reduced motion), and long lists of people show 40 at a time. Five groupings:
+system asks for reduced motion), and long lists of people show 40 at a time. The root carries the IM logo, countries
+their flag and universities their logo (or initials). Eight groupings:
 
 | View | Levels |
 |---|---|
-| By role | Management team / Master mentorship / PhD mentorship / Events → role → region → province → city → people |
-| By place | Region (or Abroad → country) → province → city → role group → role → people |
+| By role | Management team / Master mentorship / PhD mentorship / Events → role → field of study → university → people |
+| Management | Management team → division → position (leadership first) → people; Applicants → position applied for → people |
+| Field of study | Field of study → university → people |
+| Years with IM | 1 year / 2 years / 3–4 years / 5+ years (distinct years with any role) → role group → people |
 | Mentorship | Program → year → mentor → mentees |
 | Events | Year → event → speakers / committee / participants → people |
 | Study country | Country studied in (mentors) or targeted (mentees) → role → people |
-| Origin | Island region of birth (or born abroad → country) → province → city → role group → people |
-| Years with IM | 1 year / 2 years / 3–4 years / 5+ years (distinct years with any role) → role group → people |
-| Management | Management team → division → position (leadership first) → people; Applicants → position applied for → people |
 | Possible duplicates | Reason (same phone, same name, one email with different names, mentor and mentee in one year) → the people involved |
 
 Filters: search (name, city, province, region, country, institution), roles, region, province, Indonesia or abroad,
@@ -169,6 +169,40 @@ place, origin, years with IM, study, events, mentors, mentees and possible dupli
 or research-profile link they gave us. Without one, a **Search LinkedIn** button opens a LinkedIn search for their
 name and campus: a suggestion for a team member to check, never stored. Profiles are not crawled or guessed. The tree reads `people_directory.json`, written only while
 `publish_directory: true` in `config/people.yml`.
+
+**Search shows only who you asked for.** A full name typed in full ("Hani Ramadhan") shows that person alone. Picking a
+suggestion, a link in the person panel or a person in the top search narrows the tree *and* the table to that one
+person (the toolbar shows **Only Hani Ramadhan ✕**; **Show everyone** goes back). In the Mentorship and Possible
+duplicates views the people linked to a match (their mentor, mentees or the possible duplicate) are drawn with a dashed
+outline and counted separately. When the people found have no place in a view (someone with no mentor pair in
+Mentorship), the tree says so and offers **Show by role** instead of an empty canvas. The **Source sheet** filter
+lists the people of one source, or only those who are in no other source.
+
+**Table and spreadsheet.** Under the tree, the table has a tab for the people in view (**People affected**) and one per
+level of the tree. **Download spreadsheet (.xlsx)** saves a real Excel workbook built in the browser, with the IM logo,
+a frozen header with filters, numbers as numbers, links as links, every column (26, the table shows 11) and an
+**About** sheet (view, filters, when the data was built, how to handle it). It opens in Excel, Numbers and Google
+Sheets (File → Import → Upload). **Open in Google Sheets** copies the table and opens a new sheet to paste into;
+**CSV** and **Copy** are there too. If the browser blocks copying or cannot build the workbook, the next format down
+is saved automatically, so an export always produces a file. Cells that start with `=`, `+`, `-` or `@` are written
+as text, never as formulas. The logo is `site/assets/logo.svg` (`logo.png` is its fallback): replace both to change
+it everywhere, including the tree's root node.
+
+### Flags and university logos
+
+- **Flags.** `config/places.yml` gives every country its ISO code (`iso: GB`); the flag is
+  `site/assets/flags/<code>.svg` (all ISO countries, from `country-flag-icons`, MIT). Countries show their flag on
+  the tree, the tables, the person panel and the People gold charts. A test fails if a country has no flag.
+- **Universities.** `config/universities.yml` is the university database: one name per campus, its aliases ("UI",
+  "University of Indonesia"), website and country. Names not listed there are looked up in
+  `pipeline/data/world_universities.json` (about 10,000 universities, from Hipo's university-domains-list, MIT).
+- **Logos.** For each university in people gold with a known website, the people job fetches the icon that university
+  publishes on its own site (through Google's and DuckDuckGo's icon services, then the site's `favicon.ico`), checks
+  it is a small raster image, and keeps it in **`brand.json`**, sealed with the site PIN like the other data files.
+  Nothing is fetched by the browser. Logos are reused for 120 days and misses retried after 14, so a normal run
+  fetches almost nothing. A university with no match or no icon shows its initials (UI, ITB, LSE). To fix a wrong or
+  missing logo, add the university with the right `domain` to `config/universities.yml`. `university_logos: false`
+  in `config/people.yml` switches fetching off.
 
 ### Management positions
 
@@ -235,9 +269,22 @@ The platform runs in **DEV** (`config/platform.yml` → `environment: dev`; the 
 active environment's Data Sources folder (`environments.<env>.drive_folder_ids`) is fed to the platform, plus the sheet
 IDs listed there; manual runs can pick `dev` or `prd`. **Every new data source must appear on every page**: the rule,
 the per-page checklist and the definition of done are in [`docs/DATA_SOURCE_RULES.md`](docs/DATA_SOURCE_RULES.md),
-and `tests/test_source_coverage.py` checks it. People sources can be **archived and restored** from People → Lineage or
-People → Sources (workflow `people-sources.yml`, state in `config/people_sources_state.yml`); an archived source drops
-out of people gold, the tree, every count and the lineage until restored.
+and `tests/test_source_coverage.py` checks it.
+
+**Adding and removing people sources, impact first** (People → Sources; workflow `people-sources.yml`, state in
+`config/people_sources_state.yml`, every change committed with who, when and why):
+
+| Action | What you see before anything changes | What it does |
+|---|---|---|
+| **Remove…** | People who leave people gold (they are in no other source), people who stay but lose a role, records no longer read, mentor pairs and events lost, people gold before → after, and a link to those people in the tree | Archives the source: not read until restored. Nothing is deleted in Google Sheets |
+| **Restore…** | The same numbers from the last run that read it, with its date | Reads it again on the next run |
+| **Connect a spreadsheet** | Nothing yet: the sheet goes into **preview** | The next run reads it and keeps it out of people gold |
+| **Connect…** (a sheet in preview) | New people, people already known, roles they gain, rows left out and why, likely dummy rows, columns read and not read | Makes it a source like any other |
+| **Discard…** | – | Forgets a sheet in preview |
+
+The numbers are computed by `pipeline/people_impact.py` on every run and are exact: tests archive and connect a source
+and compare the next run with what was shown. Sheets connected from the site use the column names in
+`config/people.yml` (`columns`, `attributes`); a sheet with other headers still needs its headers mapped there.
 
 ### One site, two jobs
 
@@ -248,7 +295,7 @@ Every page reads both jobs' files, so a new run of either shows up everywhere:
 | Workspace | sources, records, last run, withheld columns | People and People-to-check tiles, people tables in Recents, both jobs in Recent job runs, people issues in Need attention |
 | Catalog | `sheets.bronze/silver/gold.*` | a `people` catalog: every `people.*` table with columns, types, descriptions, tags and where each column is shown (built from the tables the run wrote) |
 | Jobs & Pipelines, Job Runs | `sheets_to_duckdb` | `people_dataset`, runs of both jobs in one list |
-| Data Ingestion | registered sheets | the people source tabs and pairing sheets with their status |
+| Data Ingestion | registered sheets | the people source tabs and pairing sheets with their status, sheets in preview |
 | Governance | per-source classification | the people dataset: tags, which site file holds what, personal columns and where they appear, whether names are published |
 | Data Quality | quality rules per sheet | people anomaly rules and the detection counts |
 | SQL Editor, search | `sheets` tables and columns | `people.*` tables and columns, example queries, and people by name (opens them in the Tree) |
@@ -257,7 +304,8 @@ Every page reads both jobs' files, so a new run of either shows up everywhere:
 The sidebar shows when each job last refreshed. An open tab checks the published files every 2 minutes (and when it
 comes back into view); after a deploy it shows **New data published · Refresh**, which reloads the data in place.
 
-The two workflows deploy to the same Pages site. Each downloads the files the other published and carries them forward.
+The two workflows deploy to the same Pages site. Each downloads the files the other published and carries them forward
+(`brand.json`, the university logos, included).
 Run the main pipeline once before the first people run.
 
 ## Security model

@@ -68,7 +68,7 @@ jobs:
           BASE: ${{ steps.pages.outputs.base_url }}
         run: |
           mkdir -p previous
-          for f in catalog jobs governance dashboard people people_directory; do
+          for f in catalog jobs governance dashboard people people_directory brand; do
             curl -fsSL "$BASE/data/$f.json" -o "previous/$f.json" || rm -f "previous/$f.json"
           done
           ls -la previous
@@ -85,10 +85,11 @@ jobs:
           PIPELINE_SCHEDULE: "17 */6 * * *"
         run: python pipeline/build.py
 
-      # people.json and people_directory.json are written by people.yml; a Pages deploy replaces the whole site, so carry it forward.
+      # people.json, people_directory.json and brand.json (university logos) are written by people.yml; a Pages deploy
+      # replaces the whole site, so carry them forward.
       - name: Keep the people dataset
         run: |
-          for f in people people_directory; do
+          for f in people people_directory brand; do
             if [ -f "previous/$f.json" ]; then cp "previous/$f.json" "site/data/$f.json"; fi
           done
 

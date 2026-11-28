@@ -16,6 +16,7 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 
+import brand
 import people as P
 
 ROLE_ORDER = ["MANAGEMENT_MEMBER", "PHD_MENTOR", "MASTER_MENTOR", "EVENT_SPEAKER", "EVENT_COMMITTEE", "PHD_MENTEE",
@@ -42,6 +43,7 @@ class Places:
         self.country: dict[str, str] = {}               # alias -> country
         self.island = {p: v["region"] for p, v in cfg.get("provinces", {}).items()}
         self.world = {c: v["region"] for c, v in cfg.get("countries", {}).items()}
+        self.iso = {c: v["iso"] for c, v in cfg.get("countries", {}).items() if v.get("iso")}
         for prov, v in cfg.get("provinces", {}).items():
             for a in v.get("aliases", []) + [prov]:
                 self.province[_norm_text(a)] = prov
@@ -206,7 +208,8 @@ def university(raw) -> str | None:
     if k in UNIVERSITY_ALIASES:
         return UNIVERSITY_ALIASES[k]
     k2 = re.sub(r"^the ", "", k)
-    return UNIVERSITY_ALIASES.get(k2) or title_case(s)
+    # Then the university database (config/universities.yml): its aliases give the one name per campus.
+    return UNIVERSITY_ALIASES.get(k2) or brand.db().canonical(s) or title_case(s)
 
 
 def field_of_study(raw) -> str | None:
@@ -646,7 +649,7 @@ DIRECTORY_FIELDS = ["name", "roles", "city", "province", "region", "country", "s
                     "institution", "first_year", "last_year", "events_attended", "events_spoken", "mentees_mentored", "mentors_had",
                     "birth_city", "birth_province", "birth_region", "origin_country", "years_with_im", "linkedin", "profile",
                     "email_variants", "email_hint", "mgmt_position", "mgmt_division", "mgmt_level", "mgmt_history", "applied_position",
-                    "area_of_study", "target_university"]
+                    "area_of_study", "target_university", "sources"]
 
 
 def directory(built: dict, mentorships: list[dict], review: list[dict] | None = None, dups: list[dict] | None = None,
@@ -659,6 +662,13 @@ def directory(built: dict, mentorships: list[dict], review: list[dict] | None = 
     gold = sorted(built["gold"], key=lambda g: (not g["full_name"], (g["full_name"] or g["email"] or "").lower()))
     index = {g["person_id"]: i for i, g in enumerate(gold)}
     hints = {u["person_id"]: u["email_masked"] for u in (unnamed or [])}
+    # Which sources each person is in (positions in source_keys): the site lists who a source change affects.
+    source_keys = list(titles or {})
+    position = {k: i for i, k in enumerate(source_keys)}
+    in_sources: dict[str, set] = defaultdict(set)
+    for r in records or []:
+        if not r.excluded and r.email and r.source in position:
+            in_sources[P.person_id(r.email)].add(position[r.source])
     people = [[g["full_name"] or "", [r for r in ROLE_ORDER if g[f"is_{r.lower()}"]], g["residence_city"],
                g["residence_province"], g["residence_island_region"], g["residence_country"], g["study_country"],
                g["target_country"], g["institution"], g["first_year"], g["last_year"], g["events_attended"],
@@ -666,7 +676,7 @@ def directory(built: dict, mentorships: list[dict], review: list[dict] | None = 
                g["birth_island_region"], g["origin_country"], g["years_with_im"], g["linkedin_url"], g["profile_url"],
                g["email_variants"], (g["email"] or hints.get(g["person_id"])) if not g["full_name"] else None,
                g["mgmt_position"], g["mgmt_division"], g["mgmt_level"], g["mgmt_history"], g["applied_position"],
-               g["area_of_study"], g["target_university"]] for g in gold]
+               g["area_of_study"], g["target_university"], sorted(in_sources.get(g["person_id"], ()))] for g in gold]
     pairs = [[index[m["mentor_id"]], index[m["mentee_id"]], m["program"], m["year"]] for m in mentorships
              if m["mentor_id"] in index and m["mentee_id"] in index]
     events = []
@@ -694,5 +704,5 @@ def directory(built: dict, mentorships: list[dict], review: list[dict] | None = 
                          A.mask_email(r.email_raw), round(r.dummy_p, 3), [label for _, label, _ in r.dummy_reasons], r.excluded,
                          index.get(pid) if pid else None])
     return {"fields": DIRECTORY_FIELDS, "people": people, "mentorships": pairs, "events": events, "duplicates": duplicates,
-            "suspects": suspects[:2000], "unnamed": unnamed_list,
+            "suspects": suspects[:2000], "unnamed": unnamed_list, "source_keys": source_keys,
             "event_fields": ["name", "year", "participants", "speakers", "committee"]}

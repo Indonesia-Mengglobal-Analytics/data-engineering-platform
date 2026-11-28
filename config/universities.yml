@@ -1,0 +1,377 @@
+# University database: one name per campus, its website and country.
+#
+# Used by the people job for three things:
+#   1. One name per campus: every alias below (short names, other spellings, other languages) becomes the name on
+#      the left, so "UI", "Univ Indonesia" and "University of Indonesia" are one branch in the tree.
+#   2. The logo: the icon the university publishes on its own website (domain), fetched when the job runs and
+#      stored in the sealed brand.json. No logo found -> the site draws the initials instead.
+#   3. The flag next to the university (country, ISO 3166 two-letter code; flags are in site/assets/flags).
+#
+# A university that is not listed here is looked up by its exact name in pipeline/data/world_universities.json
+# (about 10,000 universities). To fix a wrong or missing logo, add the university here with the right domain.
+#
+#   Name: {domain: example.ac.id, country: ID, aliases: [short name, other spelling]}
+
+universities:
+  # ---------------- Indonesia ----------------
+  Universitas Indonesia: {domain: ui.ac.id, country: ID, aliases: [ui, univ indonesia, university of indonesia, universitas indonesia ui]}
+  Institut Teknologi Bandung: {domain: itb.ac.id, country: ID, aliases: [itb, bandung institute of technology, institute of technology bandung, institut teknologi bandung itb]}
+  Universitas Gadjah Mada: {domain: ugm.ac.id, country: ID, aliases: [ugm, gadjah mada university, universitas gajah mada, gajah mada university, universitas gadjah mada ugm]}
+  Institut Teknologi Sepuluh Nopember: {domain: its.ac.id, country: ID, aliases: [its, institut teknologi sepuluh november, sepuluh nopember institute of technology, its surabaya]}
+  IPB University: {domain: ipb.ac.id, country: ID, aliases: [ipb, institut pertanian bogor, bogor agricultural university, ipb university bogor]}
+  Universitas Airlangga: {domain: unair.ac.id, country: ID, aliases: [unair, airlangga university]}
+  Universitas Padjadjaran: {domain: unpad.ac.id, country: ID, aliases: [unpad, padjadjaran university, universitas padjajaran, padjajaran university]}
+  Universitas Diponegoro: {domain: undip.ac.id, country: ID, aliases: [undip, diponegoro university]}
+  Universitas Brawijaya: {domain: ub.ac.id, country: ID, aliases: [ub, brawijaya university, unibraw]}
+  BINUS University: {domain: binus.ac.id, country: ID, aliases: [binus, bina nusantara university, universitas bina nusantara, bina nusantara]}
+  Universitas Sebelas Maret: {domain: uns.ac.id, country: ID, aliases: [uns, sebelas maret university]}
+  Universitas Hasanuddin: {domain: unhas.ac.id, country: ID, aliases: [unhas, hasanuddin university]}
+  Universitas Sumatera Utara: {domain: usu.ac.id, country: ID, aliases: [usu, university of north sumatra, university of sumatera utara]}
+  Universitas Pendidikan Indonesia: {domain: upi.edu, country: ID, aliases: [upi, indonesia university of education]}
+  Universitas Negeri Yogyakarta: {domain: uny.ac.id, country: ID, aliases: [uny, yogyakarta state university]}
+  Telkom University: {domain: telkomuniversity.ac.id, country: ID, aliases: [tel u, universitas telkom, tel-u]}
+  Universitas Prasetiya Mulya: {domain: prasetiyamulya.ac.id, country: ID, aliases: [prasmul, prasetiya mulya, prasetiya mulya university]}
+  Universitas Andalas: {domain: unand.ac.id, country: ID, aliases: [unand, andalas university]}
+  Universitas Sriwijaya: {domain: unsri.ac.id, country: ID, aliases: [unsri, sriwijaya university]}
+  Universitas Udayana: {domain: unud.ac.id, country: ID, aliases: [unud, udayana university]}
+  Universitas Jember: {domain: unej.ac.id, country: ID, aliases: [unej, university of jember]}
+  Universitas Negeri Malang: {domain: um.ac.id, country: ID, aliases: [state university of malang]}
+  Universitas Negeri Semarang: {domain: unnes.ac.id, country: ID, aliases: [unnes, semarang state university]}
+  Universitas Negeri Surabaya: {domain: unesa.ac.id, country: ID, aliases: [unesa, surabaya state university]}
+  Universitas Negeri Jakarta: {domain: unj.ac.id, country: ID, aliases: [unj, jakarta state university, state university of jakarta]}
+  UIN Syarif Hidayatullah Jakarta: {domain: uinjkt.ac.id, country: ID, aliases: [uin jakarta, uin syarif hidayatullah, universitas islam negeri syarif hidayatullah jakarta]}
+  UIN Sunan Kalijaga Yogyakarta: {domain: uin-suka.ac.id, country: ID, aliases: [uin sunan kalijaga, uin suka, universitas islam negeri sunan kalijaga]}
+  Universitas Islam Indonesia: {domain: uii.ac.id, country: ID, aliases: [uii, islamic university of indonesia]}
+  Universitas Muhammadiyah Yogyakarta: {domain: umy.ac.id, country: ID, aliases: [umy]}
+  Universitas Muhammadiyah Surakarta: {domain: ums.ac.id, country: ID}
+  Universitas Muhammadiyah Malang: {domain: umm.ac.id, country: ID, aliases: [umm]}
+  Universitas Katolik Indonesia Atma Jaya: {domain: atmajaya.ac.id, country: ID, aliases: [atma jaya, unika atma jaya, atma jaya catholic university of indonesia, universitas atma jaya]}
+  Universitas Katolik Parahyangan: {domain: unpar.ac.id, country: ID, aliases: [unpar, parahyangan catholic university]}
+  Universitas Kristen Petra: {domain: petra.ac.id, country: ID, aliases: [petra christian university, uk petra]}
+  Universitas Surabaya: {domain: ubaya.ac.id, country: ID, aliases: [ubaya, university of surabaya]}
+  Universitas Pelita Harapan: {domain: uph.edu, country: ID, aliases: [uph, pelita harapan university]}
+  Universitas Trisakti: {domain: trisakti.ac.id, country: ID, aliases: [trisakti, trisakti university, usakti]}
+  Universitas Tarumanagara: {domain: untar.ac.id, country: ID, aliases: [untar, tarumanagara university]}
+  Universitas Gunadarma: {domain: gunadarma.ac.id, country: ID, aliases: [gunadarma, gunadarma university]}
+  President University: {domain: president.ac.id, country: ID, aliases: [universitas presiden]}
+  Swiss German University: {domain: sgu.ac.id, country: ID, aliases: [sgu]}
+  Universitas Paramadina: {domain: paramadina.ac.id, country: ID, aliases: [paramadina, paramadina university]}
+  Universitas Al Azhar Indonesia: {domain: uai.ac.id, country: ID, aliases: [uai, al azhar university of indonesia]}
+  UPN Veteran Jakarta: {domain: upnvj.ac.id, country: ID, aliases: [upnvj, universitas pembangunan nasional veteran jakarta]}
+  Universitas Jenderal Soedirman: {domain: unsoed.ac.id, country: ID, aliases: [unsoed, jenderal soedirman university]}
+  Universitas Lampung: {domain: unila.ac.id, country: ID, aliases: [unila, university of lampung, lampung university]}
+  Universitas Riau: {domain: unri.ac.id, country: ID, aliases: [unri, university of riau, riau university]}
+  Universitas Tanjungpura: {domain: untan.ac.id, country: ID, aliases: [untan, tanjungpura university]}
+  Universitas Mulawarman: {domain: unmul.ac.id, country: ID, aliases: [unmul, mulawarman university]}
+  Universitas Lambung Mangkurat: {domain: ulm.ac.id, country: ID, aliases: [unlam, lambung mangkurat university]}
+  Universitas Sam Ratulangi: {domain: unsrat.ac.id, country: ID, aliases: [unsrat, sam ratulangi university]}
+  Universitas Mataram: {domain: unram.ac.id, country: ID, aliases: [unram, university of mataram, mataram university]}
+  Universitas Nusa Cendana: {domain: undana.ac.id, country: ID, aliases: [undana, nusa cendana university]}
+  Universitas Cenderawasih: {domain: uncen.ac.id, country: ID, aliases: [uncen, cenderawasih university]}
+  Universitas Syiah Kuala: {domain: usk.ac.id, country: ID, aliases: [usk, unsyiah, syiah kuala university]}
+  Politeknik Keuangan Negara STAN: {domain: pknstan.ac.id, country: ID, aliases: [pkn stan, stan, sekolah tinggi akuntansi negara]}
+  Universitas Kristen Duta Wacana: {domain: ukdw.ac.id, country: ID, aliases: [ukdw, duta wacana christian university]}
+  Universitas Kristen Satya Wacana: {domain: uksw.edu, country: ID, aliases: [uksw, satya wacana christian university]}
+  Universitas Sanata Dharma: {domain: usd.ac.id, country: ID, aliases: [sanata dharma university]}
+  Universitas Atma Jaya Yogyakarta: {domain: uajy.ac.id, country: ID, aliases: [uajy, atma jaya yogyakarta university]}
+  Universitas Kristen Maranatha: {domain: maranatha.edu, country: ID, aliases: [maranatha, maranatha christian university]}
+  Institut Teknologi Nasional Bandung: {domain: itenas.ac.id, country: ID, aliases: [itenas]}
+  Politeknik Negeri Bandung: {domain: polban.ac.id, country: ID, aliases: [polban, bandung state polytechnic]}
+  Politeknik Elektronika Negeri Surabaya: {domain: pens.ac.id, country: ID, aliases: [pens]}
+  Institut Teknologi Kalimantan: {domain: itk.ac.id, country: ID, aliases: [itk]}
+  Institut Teknologi Sumatera: {domain: itera.ac.id, country: ID, aliases: [itera]}
+  Universitas Pertamina: {domain: universitaspertamina.ac.id, country: ID, aliases: [pertamina university]}
+  Universitas Multimedia Nusantara: {domain: umn.ac.id, country: ID, aliases: [multimedia nusantara university]}
+  Universitas Bakrie: {domain: bakrie.ac.id, country: ID, aliases: [bakrie university]}
+  Universitas Esa Unggul: {domain: esaunggul.ac.id, country: ID, aliases: [esa unggul university]}
+  Universitas Mercu Buana: {domain: mercubuana.ac.id, country: ID, aliases: [mercu buana university]}
+  Universitas YARSI: {domain: yarsi.ac.id, country: ID, aliases: [yarsi, yarsi university]}
+  Universitas Islam Negeri Maulana Malik Ibrahim Malang: {domain: uin-malang.ac.id, country: ID, aliases: [uin malang, uin maulana malik ibrahim]}
+  Universitas Negeri Padang: {domain: unp.ac.id, country: ID, aliases: [unp, padang state university]}
+  Universitas Negeri Makassar: {domain: unm.ac.id, country: ID, aliases: [makassar state university]}
+  Universitas Negeri Medan: {domain: unimed.ac.id, country: ID, aliases: [unimed, medan state university]}
+  Universitas Pendidikan Ganesha: {domain: undiksha.ac.id, country: ID, aliases: [undiksha]}
+  Universitas Terbuka: {domain: ut.ac.id, country: ID, aliases: [indonesia open university]}
+  Universitas Islam Bandung: {domain: unisba.ac.id, country: ID, aliases: [unisba]}
+  Universitas Ahmad Dahlan: {domain: uad.ac.id, country: ID, aliases: [uad, ahmad dahlan university]}
+
+  # ---------------- Singapore, Malaysia, Thailand, Philippines ----------------
+  National University of Singapore: {domain: nus.edu.sg, country: SG, aliases: [nus]}
+  Nanyang Technological University: {domain: ntu.edu.sg, country: SG, aliases: [ntu, ntu singapore, nanyang technological university singapore]}
+  Singapore Management University: {domain: smu.edu.sg, country: SG}
+  Singapore University of Technology and Design: {domain: sutd.edu.sg, country: SG, aliases: [sutd]}
+  Universiti Malaya: {domain: um.edu.my, country: MY, aliases: [university of malaya, universiti malaya um]}
+  Universiti Kebangsaan Malaysia: {domain: ukm.my, country: MY, aliases: [ukm, national university of malaysia]}
+  Universiti Putra Malaysia: {domain: upm.edu.my, country: MY, aliases: [upm]}
+  Universiti Sains Malaysia: {domain: usm.my, country: MY, aliases: [usm]}
+  Universiti Teknologi Malaysia: {domain: utm.my, country: MY, aliases: [utm]}
+  International Islamic University Malaysia: {domain: iium.edu.my, country: MY, aliases: [iium]}
+  Chulalongkorn University: {domain: chula.ac.th, country: TH, aliases: [chula]}
+  Mahidol University: {domain: mahidol.ac.th, country: TH}
+  Asian Institute of Technology: {domain: ait.ac.th, country: TH, aliases: [ait]}
+  University of the Philippines: {domain: up.edu.ph, country: PH}
+  Ateneo de Manila University: {domain: ateneo.edu, country: PH}
+
+  # ---------------- Japan, South Korea, China, Hong Kong, Taiwan ----------------
+  University of Tokyo: {domain: u-tokyo.ac.jp, country: JP, aliases: [the university of tokyo, utokyo, tokyo university, todai]}
+  Kyoto University: {domain: kyoto-u.ac.jp, country: JP}
+  Osaka University: {domain: osaka-u.ac.jp, country: JP, aliases: [university of osaka]}
+  Tohoku University: {domain: tohoku.ac.jp, country: JP}
+  Institute of Science Tokyo: {domain: isct.ac.jp, country: JP, aliases: [tokyo institute of technology, tokyo tech, titech, science tokyo]}
+  Nagoya University: {domain: nagoya-u.ac.jp, country: JP}
+  Kyushu University: {domain: kyushu-u.ac.jp, country: JP}
+  Hokkaido University: {domain: hokudai.ac.jp, country: JP}
+  Waseda University: {domain: waseda.jp, country: JP}
+  Keio University: {domain: keio.ac.jp, country: JP}
+  University of Tsukuba: {domain: tsukuba.ac.jp, country: JP, aliases: [tsukuba university]}
+  Kobe University: {domain: kobe-u.ac.jp, country: JP}
+  Hiroshima University: {domain: hiroshima-u.ac.jp, country: JP}
+  Ritsumeikan Asia Pacific University: {domain: apu.ac.jp, country: JP, aliases: [ritsumeikan apu]}
+  Ritsumeikan University: {domain: ritsumei.ac.jp, country: JP}
+  National Graduate Institute for Policy Studies: {domain: grips.ac.jp, country: JP, aliases: [grips]}
+  International University of Japan: {domain: iuj.ac.jp, country: JP, aliases: [iuj]}
+  Seoul National University: {domain: snu.ac.kr, country: KR, aliases: [snu]}
+  KAIST: {domain: kaist.ac.kr, country: KR, aliases: [korea advanced institute of science and technology, korea advanced institute of science & technology]}
+  Yonsei University: {domain: yonsei.ac.kr, country: KR}
+  Korea University: {domain: korea.ac.kr, country: KR}
+  POSTECH: {domain: postech.ac.kr, country: KR, aliases: [pohang university of science and technology]}
+  Sungkyunkwan University: {domain: skku.edu, country: KR, aliases: [skku]}
+  Hanyang University: {domain: hanyang.ac.kr, country: KR}
+  Kyung Hee University: {domain: khu.ac.kr, country: KR}
+  Ewha Womans University: {domain: ewha.ac.kr, country: KR}
+  UNIST: {domain: unist.ac.kr, country: KR, aliases: [ulsan national institute of science and technology]}
+  KDI School of Public Policy and Management: {domain: kdischool.ac.kr, country: KR, aliases: [kdi school]}
+  Tsinghua University: {domain: tsinghua.edu.cn, country: CN}
+  Peking University: {domain: pku.edu.cn, country: CN}
+  Fudan University: {domain: fudan.edu.cn, country: CN}
+  Shanghai Jiao Tong University: {domain: sjtu.edu.cn, country: CN, aliases: [sjtu]}
+  Zhejiang University: {domain: zju.edu.cn, country: CN}
+  University of Hong Kong: {domain: hku.hk, country: HK, aliases: [hku, the university of hong kong]}
+  Chinese University of Hong Kong: {domain: cuhk.edu.hk, country: HK, aliases: [cuhk, the chinese university of hong kong]}
+  Hong Kong University of Science and Technology: {domain: hkust.edu.hk, country: HK, aliases: [hkust, the hong kong university of science and technology]}
+  Hong Kong Polytechnic University: {domain: polyu.edu.hk, country: HK, aliases: [polyu, the hong kong polytechnic university]}
+  City University of Hong Kong: {domain: cityu.edu.hk, country: HK, aliases: [cityu]}
+  National Taiwan University: {domain: ntu.edu.tw, country: TW}
+  National Tsing Hua University: {domain: nthu.edu.tw, country: TW, aliases: [nthu]}
+  National Cheng Kung University: {domain: ncku.edu.tw, country: TW, aliases: [ncku]}
+  National Yang Ming Chiao Tung University: {domain: nycu.edu.tw, country: TW, aliases: [nycu, national chiao tung university]}
+  National Taiwan University of Science and Technology: {domain: ntust.edu.tw, country: TW, aliases: [ntust, taiwan tech]}
+
+  # ---------------- United Kingdom, Ireland ----------------
+  University of Oxford: {domain: ox.ac.uk, country: GB, aliases: [oxford, oxford university]}
+  University of Cambridge: {domain: cam.ac.uk, country: GB, aliases: [cambridge, cambridge university]}
+  Imperial College London: {domain: imperial.ac.uk, country: GB, aliases: [imperial, imperial college]}
+  University College London: {domain: ucl.ac.uk, country: GB, aliases: [ucl, "university college london, university of london"]}
+  London School of Economics: {domain: lse.ac.uk, country: GB, aliases: [lse, london school of economics and political science, the london school of economics and political science]}
+  University of Edinburgh: {domain: ed.ac.uk, country: GB, aliases: [the university of edinburgh, edinburgh university]}
+  University of Manchester: {domain: manchester.ac.uk, country: GB, aliases: [the university of manchester, manchester university]}
+  King's College London: {domain: kcl.ac.uk, country: GB, aliases: [kcl, kings college london, king s college london]}
+  University of Bristol: {domain: bristol.ac.uk, country: GB}
+  University of Warwick: {domain: warwick.ac.uk, country: GB, aliases: [the university of warwick, warwick university]}
+  University of Glasgow: {domain: gla.ac.uk, country: GB}
+  University of Leeds: {domain: leeds.ac.uk, country: GB}
+  University of Sheffield: {domain: sheffield.ac.uk, country: GB, aliases: [the university of sheffield]}
+  University of Nottingham: {domain: nottingham.ac.uk, country: GB, aliases: [the university of nottingham]}
+  University of Birmingham: {domain: birmingham.ac.uk, country: GB}
+  University of Southampton: {domain: southampton.ac.uk, country: GB}
+  Durham University: {domain: durham.ac.uk, country: GB, aliases: [university of durham]}
+  University of St Andrews: {domain: st-andrews.ac.uk, country: GB}
+  University of York: {domain: york.ac.uk, country: GB}
+  University of Exeter: {domain: exeter.ac.uk, country: GB}
+  Newcastle University: {domain: ncl.ac.uk, country: GB, aliases: [university of newcastle upon tyne]}
+  Queen Mary University of London: {domain: qmul.ac.uk, country: GB, aliases: [qmul, queen mary]}
+  Lancaster University: {domain: lancaster.ac.uk, country: GB}
+  University of Sussex: {domain: sussex.ac.uk, country: GB}
+  University of Bath: {domain: bath.ac.uk, country: GB}
+  University of Liverpool: {domain: liverpool.ac.uk, country: GB}
+  Cardiff University: {domain: cardiff.ac.uk, country: GB}
+  University of Aberdeen: {domain: abdn.ac.uk, country: GB}
+  University of Reading: {domain: reading.ac.uk, country: GB}
+  SOAS University of London: {domain: soas.ac.uk, country: GB, aliases: [soas]}
+  University of Surrey: {domain: surrey.ac.uk, country: GB}
+  Loughborough University: {domain: lboro.ac.uk, country: GB}
+  University of East Anglia: {domain: uea.ac.uk, country: GB, aliases: [uea]}
+  University of Strathclyde: {domain: strath.ac.uk, country: GB}
+  Heriot-Watt University: {domain: hw.ac.uk, country: GB, aliases: [heriot watt university]}
+  University of Dundee: {domain: dundee.ac.uk, country: GB}
+  University of Leicester: {domain: le.ac.uk, country: GB}
+  University of Essex: {domain: essex.ac.uk, country: GB}
+  Cranfield University: {domain: cranfield.ac.uk, country: GB}
+  Coventry University: {domain: coventry.ac.uk, country: GB}
+  Trinity College Dublin: {domain: tcd.ie, country: IE}
+  University College Dublin: {domain: ucd.ie, country: IE}
+
+  # ---------------- Netherlands, Belgium ----------------
+  Delft University of Technology: {domain: tudelft.nl, country: NL, aliases: [tu delft, technische universiteit delft]}
+  Wageningen University & Research: {domain: wur.nl, country: NL, aliases: [wur, wageningen university, wageningen university and research]}
+  Leiden University: {domain: universiteitleiden.nl, country: NL, aliases: [universiteit leiden, university of leiden]}
+  University of Amsterdam: {domain: uva.nl, country: NL, aliases: [universiteit van amsterdam]}
+  Vrije Universiteit Amsterdam: {domain: vu.nl, country: NL, aliases: [vu amsterdam, vu university amsterdam]}
+  Utrecht University: {domain: uu.nl, country: NL, aliases: [universiteit utrecht, university of utrecht]}
+  University of Groningen: {domain: rug.nl, country: NL, aliases: [rug, rijksuniversiteit groningen]}
+  Erasmus University Rotterdam: {domain: eur.nl, country: NL, aliases: [erasmus university, eur]}
+  Eindhoven University of Technology: {domain: tue.nl, country: NL, aliases: [tu eindhoven, tue]}
+  University of Twente: {domain: utwente.nl, country: NL, aliases: [universiteit twente]}
+  Maastricht University: {domain: maastrichtuniversity.nl, country: NL, aliases: [universiteit maastricht]}
+  Radboud University: {domain: ru.nl, country: NL, aliases: [radboud university nijmegen, radboud universiteit]}
+  Tilburg University: {domain: tilburguniversity.edu, country: NL}
+  KU Leuven: {domain: kuleuven.be, country: BE, aliases: [katholieke universiteit leuven, university of leuven]}
+  Ghent University: {domain: ugent.be, country: BE, aliases: [universiteit gent, ugent]}
+
+  # ---------------- Germany, Switzerland, Austria ----------------
+  Technical University of Munich: {domain: tum.de, country: DE, aliases: [tum, tu munich, technische universitat munchen, technische universität münchen]}
+  LMU Munich: {domain: lmu.de, country: DE, aliases: [ludwig maximilians universitat munchen, ludwig maximilian university of munich]}
+  Heidelberg University: {domain: uni-heidelberg.de, country: DE, aliases: [university of heidelberg, universitat heidelberg]}
+  RWTH Aachen University: {domain: rwth-aachen.de, country: DE, aliases: [rwth aachen, rwth]}
+  Technische Universität Berlin: {domain: tu-berlin.de, country: DE, aliases: [tu berlin, technical university of berlin, technische universitat berlin]}
+  Humboldt-Universität zu Berlin: {domain: hu-berlin.de, country: DE, aliases: [humboldt university of berlin, humboldt university, hu berlin]}
+  Freie Universität Berlin: {domain: fu-berlin.de, country: DE, aliases: [free university of berlin, fu berlin, freie universitat berlin]}
+  Karlsruhe Institute of Technology: {domain: kit.edu, country: DE, aliases: [kit]}
+  University of Freiburg: {domain: uni-freiburg.de, country: DE, aliases: [albert ludwigs universitat freiburg]}
+  University of Göttingen: {domain: uni-goettingen.de, country: DE, aliases: [university of gottingen, georg august universitat gottingen, university of goettingen]}
+  University of Bonn: {domain: uni-bonn.de, country: DE}
+  University of Hamburg: {domain: uni-hamburg.de, country: DE, aliases: [universitat hamburg]}
+  TU Dresden: {domain: tu-dresden.de, country: DE, aliases: [technische universitat dresden, dresden university of technology]}
+  University of Stuttgart: {domain: uni-stuttgart.de, country: DE}
+  ETH Zurich: {domain: ethz.ch, country: CH, aliases: [eth, ethz, eth zürich, swiss federal institute of technology zurich]}
+  EPFL: {domain: epfl.ch, country: CH, aliases: [ecole polytechnique federale de lausanne, swiss federal institute of technology lausanne]}
+  University of Zurich: {domain: uzh.ch, country: CH, aliases: [uzh, universitat zurich]}
+  University of Geneva: {domain: unige.ch, country: CH}
+  University of Vienna: {domain: univie.ac.at, country: AT, aliases: [universitat wien]}
+  TU Wien: {domain: tuwien.at, country: AT, aliases: [vienna university of technology]}
+
+  # ---------------- Nordics ----------------
+  KTH Royal Institute of Technology: {domain: kth.se, country: SE, aliases: [kth]}
+  Lund University: {domain: lu.se, country: SE}
+  Uppsala University: {domain: uu.se, country: SE}
+  Stockholm University: {domain: su.se, country: SE}
+  Chalmers University of Technology: {domain: chalmers.se, country: SE, aliases: [chalmers]}
+  University of Gothenburg: {domain: gu.se, country: SE}
+  Linköping University: {domain: liu.se, country: SE, aliases: [linkoping university]}
+  Karolinska Institutet: {domain: ki.se, country: SE, aliases: [karolinska institute]}
+  University of Copenhagen: {domain: ku.dk, country: DK}
+  Technical University of Denmark: {domain: dtu.dk, country: DK, aliases: [dtu]}
+  Aarhus University: {domain: au.dk, country: DK}
+  Aalborg University: {domain: aau.dk, country: DK}
+  Copenhagen Business School: {domain: cbs.dk, country: DK}
+  University of Oslo: {domain: uio.no, country: "NO"}
+  Norwegian University of Science and Technology: {domain: ntnu.no, country: "NO", aliases: [ntnu]}
+  University of Bergen: {domain: uib.no, country: "NO"}
+  University of Helsinki: {domain: helsinki.fi, country: FI}
+  Aalto University: {domain: aalto.fi, country: FI}
+
+  # ---------------- France, Italy, Spain, Central Europe ----------------
+  Sciences Po: {domain: sciencespo.fr, country: FR, aliases: [sciences po paris, institut d etudes politiques de paris]}
+  Sorbonne University: {domain: sorbonne-universite.fr, country: FR, aliases: [sorbonne universite, sorbonne]}
+  Université Paris-Saclay: {domain: universite-paris-saclay.fr, country: FR, aliases: [paris saclay university, universite paris saclay]}
+  École Polytechnique: {domain: polytechnique.edu, country: FR, aliases: [ecole polytechnique]}
+  HEC Paris: {domain: hec.edu, country: FR}
+  INSEAD: {domain: insead.edu, country: FR}
+  Politecnico di Milano: {domain: polimi.it, country: IT, aliases: [polytechnic university of milan, polimi]}
+  University of Bologna: {domain: unibo.it, country: IT, aliases: [universita di bologna]}
+  Sapienza University of Rome: {domain: uniroma1.it, country: IT, aliases: [sapienza, la sapienza]}
+  Bocconi University: {domain: unibocconi.it, country: IT, aliases: [universita bocconi]}
+  University of Barcelona: {domain: ub.edu, country: ES, aliases: [universitat de barcelona]}
+  IE University: {domain: ie.edu, country: ES}
+  Central European University: {domain: ceu.edu, country: AT, aliases: [ceu]}
+  Charles University: {domain: cuni.cz, country: CZ}
+  University of Warsaw: {domain: uw.edu.pl, country: PL}
+
+  # ---------------- United States, Canada ----------------
+  Harvard University: {domain: harvard.edu, country: US, aliases: [harvard]}
+  Massachusetts Institute of Technology: {domain: mit.edu, country: US, aliases: [mit]}
+  Stanford University: {domain: stanford.edu, country: US, aliases: [stanford]}
+  University of California, Berkeley: {domain: berkeley.edu, country: US, aliases: [uc berkeley, university of california berkeley, berkeley]}
+  Columbia University: {domain: columbia.edu, country: US, aliases: [columbia university in the city of new york]}
+  Yale University: {domain: yale.edu, country: US, aliases: [yale]}
+  Princeton University: {domain: princeton.edu, country: US, aliases: [princeton]}
+  Cornell University: {domain: cornell.edu, country: US, aliases: [cornell]}
+  University of Pennsylvania: {domain: upenn.edu, country: US, aliases: [upenn]}
+  University of Chicago: {domain: uchicago.edu, country: US, aliases: [the university of chicago, uchicago]}
+  New York University: {domain: nyu.edu, country: US, aliases: [nyu]}
+  Johns Hopkins University: {domain: jhu.edu, country: US, aliases: [jhu, john hopkins university]}
+  Duke University: {domain: duke.edu, country: US}
+  Northwestern University: {domain: northwestern.edu, country: US}
+  University of Michigan: {domain: umich.edu, country: US, aliases: [university of michigan ann arbor, umich]}
+  University of California, Los Angeles: {domain: ucla.edu, country: US, aliases: [ucla, university of california los angeles]}
+  University of California, San Diego: {domain: ucsd.edu, country: US, aliases: [ucsd, uc san diego, university of california san diego]}
+  University of California, Davis: {domain: ucdavis.edu, country: US, aliases: [uc davis, university of california davis]}
+  University of California, Irvine: {domain: uci.edu, country: US, aliases: [uc irvine, university of california irvine]}
+  University of Southern California: {domain: usc.edu, country: US, aliases: [usc]}
+  Carnegie Mellon University: {domain: cmu.edu, country: US}
+  Georgia Institute of Technology: {domain: gatech.edu, country: US, aliases: [georgia tech]}
+  Boston University: {domain: bu.edu, country: US}
+  University of Illinois Urbana-Champaign: {domain: illinois.edu, country: US, aliases: [uiuc, university of illinois at urbana champaign, university of illinois urbana champaign]}
+  University of Wisconsin-Madison: {domain: wisc.edu, country: US, aliases: [university of wisconsin madison, uw madison]}
+  University of Washington: {domain: washington.edu, country: US}
+  University of Texas at Austin: {domain: utexas.edu, country: US, aliases: [ut austin, the university of texas at austin]}
+  Purdue University: {domain: purdue.edu, country: US}
+  Pennsylvania State University: {domain: psu.edu, country: US, aliases: [penn state, penn state university]}
+  Ohio State University: {domain: osu.edu, country: US, aliases: [the ohio state university]}
+  University of Minnesota: {domain: umn.edu, country: US, aliases: [university of minnesota twin cities]}
+  Texas A&M University: {domain: tamu.edu, country: US, aliases: [texas a and m university, texas a m university]}
+  Arizona State University: {domain: asu.edu, country: US, aliases: [asu]}
+  Brown University: {domain: brown.edu, country: US}
+  Dartmouth College: {domain: dartmouth.edu, country: US}
+  California Institute of Technology: {domain: caltech.edu, country: US, aliases: [caltech]}
+  Georgetown University: {domain: georgetown.edu, country: US}
+  Tufts University: {domain: tufts.edu, country: US}
+  University of Maryland: {domain: umd.edu, country: US, aliases: [university of maryland college park]}
+  University of Florida: {domain: ufl.edu, country: US}
+  Michigan State University: {domain: msu.edu, country: US}
+  Indiana University: {domain: indiana.edu, country: US, aliases: [indiana university bloomington]}
+  Northeastern University: {domain: northeastern.edu, country: US}
+  University of Pittsburgh: {domain: pitt.edu, country: US}
+  Rice University: {domain: rice.edu, country: US}
+  Vanderbilt University: {domain: vanderbilt.edu, country: US}
+  Emory University: {domain: emory.edu, country: US}
+  University of Toronto: {domain: utoronto.ca, country: CA}
+  University of British Columbia: {domain: ubc.ca, country: CA, aliases: [ubc, the university of british columbia]}
+  McGill University: {domain: mcgill.ca, country: CA}
+  University of Waterloo: {domain: uwaterloo.ca, country: CA}
+  University of Alberta: {domain: ualberta.ca, country: CA}
+  McMaster University: {domain: mcmaster.ca, country: CA}
+  University of Calgary: {domain: ucalgary.ca, country: CA}
+  Simon Fraser University: {domain: sfu.ca, country: CA, aliases: [sfu]}
+
+  # ---------------- Australia, New Zealand ----------------
+  University of Melbourne: {domain: unimelb.edu.au, country: AU, aliases: [unimelb, the university of melbourne, melbourne university]}
+  University of Sydney: {domain: sydney.edu.au, country: AU, aliases: [usyd, the university of sydney, sydney university]}
+  UNSW Sydney: {domain: unsw.edu.au, country: AU, aliases: [unsw, university of new south wales, the university of new south wales]}
+  Australian National University: {domain: anu.edu.au, country: AU, aliases: [anu, the australian national university]}
+  Monash University: {domain: monash.edu, country: AU, aliases: [monash]}
+  University of Queensland: {domain: uq.edu.au, country: AU, aliases: [uq, the university of queensland]}
+  University of Western Australia: {domain: uwa.edu.au, country: AU, aliases: [uwa, the university of western australia]}
+  University of Adelaide: {domain: adelaide.edu.au, country: AU, aliases: [the university of adelaide]}
+  University of Technology Sydney: {domain: uts.edu.au, country: AU, aliases: [uts]}
+  RMIT University: {domain: rmit.edu.au, country: AU, aliases: [rmit]}
+  Macquarie University: {domain: mq.edu.au, country: AU}
+  Queensland University of Technology: {domain: qut.edu.au, country: AU, aliases: [qut]}
+  Deakin University: {domain: deakin.edu.au, country: AU}
+  Curtin University: {domain: curtin.edu.au, country: AU}
+  Griffith University: {domain: griffith.edu.au, country: AU}
+  La Trobe University: {domain: latrobe.edu.au, country: AU}
+  University of Wollongong: {domain: uow.edu.au, country: AU}
+  Flinders University: {domain: flinders.edu.au, country: AU}
+  Swinburne University of Technology: {domain: swinburne.edu.au, country: AU, aliases: [swinburne]}
+  University of Tasmania: {domain: utas.edu.au, country: AU}
+  Western Sydney University: {domain: westernsydney.edu.au, country: AU}
+  University of Auckland: {domain: auckland.ac.nz, country: NZ, aliases: [the university of auckland]}
+  University of Otago: {domain: otago.ac.nz, country: NZ}
+  Victoria University of Wellington: {domain: wgtn.ac.nz, country: NZ}
+  University of Canterbury: {domain: canterbury.ac.nz, country: NZ}
+  Massey University: {domain: massey.ac.nz, country: NZ}
+
+  # ---------------- Middle East, Turkey ----------------
+  King Abdullah University of Science and Technology: {domain: kaust.edu.sa, country: SA, aliases: [kaust]}
+  King Saud University: {domain: ksu.edu.sa, country: SA}
+  King Fahd University of Petroleum and Minerals: {domain: kfupm.edu.sa, country: SA, aliases: [kfupm]}
+  King Abdulaziz University: {domain: kau.edu.sa, country: SA}
+  Islamic University of Madinah: {domain: iu.edu.sa, country: SA, aliases: [universitas islam madinah]}
+  Al-Azhar University: {domain: azhar.edu.eg, country: EG, aliases: [al azhar university, universitas al azhar kairo, al azhar]}
+  Qatar University: {domain: qu.edu.qa, country: QA}
+  Hamad Bin Khalifa University: {domain: hbku.edu.qa, country: QA, aliases: [hbku]}
+  Middle East Technical University: {domain: metu.edu.tr, country: TR, aliases: [metu]}
+  Istanbul Technical University: {domain: itu.edu.tr, country: TR}
+  Istanbul University: {domain: istanbul.edu.tr, country: TR}
+  Ankara University: {domain: ankara.edu.tr, country: TR}

@@ -3,9 +3,10 @@
     python pipeline/people_build.py                            # Google, needs GOOGLE_SERVICE_ACCOUNT_JSON
     python pipeline/people_build.py --fixtures tests/fixtures/people --lakehouse build/lake
 
-Env: SITE_PIN (12 digits), PREVIOUS_DIR (last published site/data, for run history).
-Writes site/data/people.json (aggregates only, sealed) and refreshes the people passages in
-site/data/knowledge.json when it exists. Rows go only to the lakehouse (people/*.parquet) and the
+Env: SITE_PIN (12 digits), PREVIOUS_DIR (last published site/data, for run history, the last numbers of archived
+sources and the logos already fetched).
+Writes site/data/people.json (aggregates only, sealed), brand.json (university logos, sealed) and refreshes the
+people passages in site/data/knowledge.json when it exists. Rows go only to the lakehouse (people/*.parquet) and the
 PEOPLE spreadsheet in the Shared Drive's outputs/ folder.
 """
 
@@ -30,7 +31,9 @@ import lakehouse  # noqa: E402
 import people as P  # noqa: E402
 import people_gold as G  # noqa: E402
 import people_anomaly as A  # noqa: E402
+import brand  # noqa: E402
 import people_catalog  # noqa: E402
+import people_impact  # noqa: E402
 import people_sources  # noqa: E402
 import people_lineage  # noqa: E402
 from exports import GoogleSheets, LocalSheets, table  # noqa: E402
@@ -305,26 +308,44 @@ def main() -> int:
     platform = yaml.safe_load((ROOT / "config" / "platform.yml").read_text())
     config = yaml.safe_load((ROOT / "config" / "people.yml").read_text())["people"]
     LABELS.update(config["labels"])
-    # Archived sources (config/people_sources_state.yml) are not read; they are listed as archived everywhere.
-    archived = people_sources.load_state()["archived"]
-    all_sources, all_pairings = config["sources"], config.get("pairings", [])
+    # config/people_sources_state.yml: archived sources are not read (listed as archived everywhere); sheets connected
+    # from the site are sources like any other; sheets in preview are read but kept out of people gold.
+    state = people_sources.load_state()
+    archived = state["archived"]
+    all_sources, all_pairings = config["sources"] + people_sources.added_sources(state, "connected"), config.get("pairings", [])
+    candidates = people_sources.added_sources(state, "preview")
     config["sources"] = [s for s in all_sources if s["key"] not in archived]
     config["pairings"] = [s for s in all_pairings if s["key"] not in archived]
     archived_entries = [{"key": s["key"], "title": s.get("title", s["key"]), "label": s.get("label") or f"{s.get('program')}_PAIRING",
                          "spreadsheet_id": s.get("spreadsheet_id"), "tab": s.get("tab"), "status": "archived", "rows": 0,
-                         "archived": archived[s["key"]], "pairing": s in all_pairings}
+                         "archived": archived[s["key"]], "pairing": s in all_pairings, **({"added": s["added"]} if s.get("added") else {})}
                         for s in all_sources + all_pairings if s["key"] in archived]
     pin = os.environ.get("SITE_PIN", "").strip()
     sealer = Sealer(pin)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     previous_dir = os.environ.get("PREVIOUS_DIR")
-    previous_runs = []
+    previous_runs, previous_doc, previous_brand = [], {}, {}
     if previous_dir and (Path(previous_dir) / "people.json").exists():
         try:
-            previous_runs = unseal(json.loads((Path(previous_dir) / "people.json").read_text()), pin).get("runs", [])
+            previous_doc = unseal(json.loads((Path(previous_dir) / "people.json").read_text()), pin)
+            previous_runs = previous_doc.get("runs", [])
         except Exception:
             print("warning: could not open previous people.json, starting fresh", file=sys.stderr)
+    if previous_dir and (Path(previous_dir) / "brand.json").exists():
+        try:
+            previous_brand = unseal(json.loads((Path(previous_dir) / "brand.json").read_text()), pin)
+        except Exception:
+            print("warning: could not open previous brand.json, logos are fetched again", file=sys.stderr)
+    # An archived source is not read, so what restoring it would bring back comes from the last run that read it.
+    last_seen = {s["key"]: s for s in (previous_doc.get("sources") or []) + ((previous_doc.get("gold") or {}).get("mentorship") or {}).get("sources", [])}
+    for e in archived_entries:
+        old = last_seen.get(e["key"]) or {}
+        if old.get("status") == "read":
+            e["last_read"] = {"at": previous_doc.get("generated_at"), "rows": old.get("rows"), "records": old.get("records"),
+                              "links": old.get("links"), "impact": old.get("impact")}
+        elif old.get("last_read"):
+            e["last_read"] = old["last_read"]
 
     run = {"run_id": (f"{os.environ['GITHUB_RUN_ID']}.{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
                       if os.environ.get("GITHUB_RUN_ID") else f"local-{int(time.time())}-{os.getpid()}"),
@@ -333,7 +354,7 @@ def main() -> int:
            "environment": active_environment(platform)[0]}
     if os.environ.get("GITHUB_RUN_ID"):
         run["url"] = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    tasks, started, failed, payload, directory = [], time.monotonic(), None, None, None
+    tasks, started, failed, payload, directory, brand_doc, service_account = [], time.monotonic(), None, None, None, None, None
     max_year = datetime.now(timezone.utc).year + 1
     min_year = int(config.get("min_year", 2015))
 
@@ -357,6 +378,7 @@ def main() -> int:
         raw_key = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
         if raw_key and not args.fixtures:
             google = GoogleSource(json.loads(raw_key))
+            service_account = google.account
         folder = platform.get("storage", {}).get("shared_drive_folder_id", "")
         if google and folder:
             storage = DriveStorage(google.drive, folder)
@@ -367,19 +389,27 @@ def main() -> int:
         run["storage"] = storage.kind
 
         def read():
+            wanted = config["sources"] + candidates + pairing_tabs(config.get("pairings", []))
             if args.fixtures:
-                return read_fixtures(Path(args.fixtures), config["sources"] + pairing_tabs(config.get("pairings", [])))
+                return read_fixtures(Path(args.fixtures), wanted)
             if google is None:
                 raise RuntimeError("GOOGLE_SERVICE_ACCOUNT_JSON is not set")
-            return read_google(google, config["sources"] + pairing_tabs(config.get("pairings", [])))
+            return read_google(google, wanted)
         tabs = step("read", read)
         records, inventory = step("normalize", P.run_checks, config["sources"], tabs, config["columns"], min_year, max_year,
                                   config.get("attributes", {}))
+        # Sheets connected from the site say so wherever sources are listed.
+        from_site = {s["key"]: s["added"] for s in config["sources"] if s.get("added")}
+        for e in inventory:
+            if e["key"] in from_site:
+                e["added"] = from_site[e["key"]]
         inventory += [e for e in archived_entries if not e["pairing"]]
         result = step("resolve", P.resolve, records)
 
+        places_cfg = yaml.safe_load((ROOT / "config" / "places.yml").read_text())
+
         def gold():
-            places = G.Places(yaml.safe_load((ROOT / "config" / "places.yml").read_text()))
+            places = G.Places(places_cfg)
             links, pair_inventory = G.read_pairings(config.get("pairings", []), tabs, result, records)
             pair_inventory += [{**e, "program": e["label"].split("_")[0], "year": None, "links": 0} for e in archived_entries if e["pairing"]]
             return G.build(records, result, links, places), links, pair_inventory
@@ -393,8 +423,46 @@ def main() -> int:
             summary["unnamed"] = A.unnamed(records, result, inventory)
             return dups, summary
         dups, detector = step("detect", detect)
-        payload = step("build", aggregates, records, result, inventory, config["labels"], config)
+
+        def build():
+            # What each source gives people gold: shown before a source is archived (People -> Sources).
+            impact, pair_impact = people_impact.source_impact(records, links), people_impact.pairing_impact(links)
+            for s in inventory:
+                if s["status"] == "read":
+                    s["impact"] = impact.get(s["key"]) or people_impact.no_impact()
+            for s in pair_inventory:
+                if s["status"] == "read":
+                    s["impact"] = pair_impact.get(s["key"]) or {"pairs_lost": 0, "mentors_unpaired": 0, "mentees_unpaired": 0}
+            doc = aggregates(records, result, inventory, config["labels"], config)
+            # Sheets in preview: read and checked like a source, never merged; only what connecting them would change.
+            cand_records, cand_inventory = P.run_checks(candidates, tabs, config["columns"], min_year, max_year, config.get("attributes", {}))
+            for r in cand_records:
+                r.dummy_p, r.dummy_reasons = A.dummy_score(r)
+            doc["candidates"] = []
+            for c, entry in zip(candidates, cand_inventory):
+                entry["added"] = c["added"]
+                if entry["status"] == "read":
+                    rows = tabs.get(c["key"]) or []
+                    hr = int(c.get("header_row", 1))
+                    entry["impact"] = people_impact.candidate_impact(
+                        [r for r in cand_records if r.source == c["key"]], result,
+                        [str(h) for h in rows[hr - 1]] if len(rows) >= hr else [], entry.get("mapped_columns"))
+                doc["candidates"].append(entry)
+            return doc
+        payload = step("build", build)
         payload["gold"] = G.site_aggregates(built, links, pair_inventory, K)
+        # Flags: country name -> ISO code (site/assets/flags). Logos: one sealed file, fetched here, never in the browser.
+        payload["countries"] = {c: v["iso"].lower() for c, v in places_cfg.get("countries", {}).items() if v.get("iso")}
+        uni_names = Counter(u for g in built["gold"] for u in {g["institution"], g["target_university"]} if u)
+        try:
+            brand_doc = brand.build(dict(uni_names), previous_brand,
+                                    fetch=bool(config.get("university_logos", True)) and not args.fixtures and os.environ.get("BRAND_FETCH", "1") != "0")
+        except Exception as error:  # logos are decoration: never fail the dataset for them
+            print(f"warning: university logos not refreshed: {type(error).__name__}: {error}", file=sys.stderr)
+            brand_doc = {**{"universities": {}, "logos": {}, "checked": {}}, **{k: v for k, v in previous_brand.items() if k in ("universities", "logos", "checked")},
+                         "stats": {"universities": len(uni_names), "matched": 0, "domains": 0, "with_logo": len(previous_brand.get("logos") or {}),
+                                   "names_with_logo": 0, "fetched_now": 0, "not_found_now": 0, "waiting": 0}}
+        payload["brand"] = brand_doc["stats"]
         unnamed_rows = detector["unnamed"].pop("rows")
         payload["detector"] = detector
         directory = G.directory(built, links, result["review"], dups, records, {s["key"]: s["title"] for s in inventory}, unnamed_rows) \
@@ -442,6 +510,7 @@ def main() -> int:
         run["status"] = "succeeded" if all(s["status"] in ("read", "archived") for s in inventory) else "partial"
         run["summary"] = {k: payload["kpis"][k] for k in ("records", "excluded", "people", "merged_records", "review_items", "sources_read")}
         run["summary"]["mentorships"] = len(links)
+        run["summary"].update({"university_logos": brand_doc["stats"]["with_logo"], "sheets_in_preview": len(candidates)})
         run["summary"].update({"dummy_likely": detector["dummy"]["likely"], "dummy_suspicious": detector["dummy"]["suspicious"],
                                "duplicate_pairs_50": detector["duplicates"]["likely"] + detector["duplicates"]["suspicious"],
                                "duplicate_pairs_80": detector["duplicates"]["likely"], "people_without_name": detector["unnamed"]["people"]})
@@ -465,7 +534,9 @@ def main() -> int:
     env_name, env = active_environment(platform)
     doc = {**(payload or {}), "generated_at": run["finished_at"], "runs": runs,
            "workflow": {"repository": platform["github"]["repository"], "file": "people.yml",
-                        "environment": env_name, "environment_label": env["label"]}}
+                        "environment": env_name, "environment_label": env["label"],
+                        # Who a new sheet must be shared with (shown in "Connect a spreadsheet").
+                        "service_account": service_account or (payload or {}).get("workflow", {}).get("service_account")}}
     (out / "people.json").write_text(json.dumps(sealer.seal(doc)))
     # Names for the tree view: a separate sealed file, written only when the run succeeded (a failed run
     # keeps the last one) and removed when publishing is switched off.
@@ -474,6 +545,9 @@ def main() -> int:
         dir_path.unlink(missing_ok=True)
     elif payload is not None and not failed and directory is not None:
         dir_path.write_text(json.dumps(sealer.seal({**directory, "generated_at": run["finished_at"]})))
+    # University logos: written when the run succeeded; a failed run keeps the file that is already published.
+    if brand_doc is not None and not failed:
+        (out / "brand.json").write_text(json.dumps(sealer.seal({**brand_doc, "generated_at": run["finished_at"]})))
 
     kb_path = out / "knowledge.json"
     if payload and kb_path.exists():

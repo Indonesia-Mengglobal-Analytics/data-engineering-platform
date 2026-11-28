@@ -1,23 +1,58 @@
-name: Manage people sources (archive / restore)
+name: Manage people sources (add / remove)
 
-# Archives or restores one people source (a source tab or pairing sheet in config/people.yml). The change is committed
-# to config/people_sources_state.yml (who, when, why) and the people job runs again, so people gold, the tree, every
-# count and the lineage reflect it. Started from the site (People -> Lineage or Sources) or from the Actions tab.
-run-name: "${{ inputs.action }} people source: ${{ inputs.source }}"
+# Changes which sheets the people job reads. Every change is committed to config/people_sources_state.yml (who,
+# when, why) and the people job runs again, so people gold, the tree, every count and the lineage reflect it.
+# Started from the site (People -> Sources, where the impact is shown before anything changes) or from the Actions tab.
+#
+#   archive   stop reading a source; it drops out of people gold until restored
+#   restore   read an archived source again
+#   preview   read a new sheet without adding it: the next run shows what connecting it would change
+#   connect   make a sheet in preview a source
+#   discard   forget a sheet that was added from the site
+run-name: "${{ inputs.action }} people source: ${{ inputs.source || inputs.title || inputs.tab }}"
 
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: "archive or restore"
+        description: "What to do"
         type: choice
-        options: [archive, restore]
+        options: [archive, restore, preview, connect, discard]
         required: true
       source:
-        description: "Source key from config/people.yml (shown on People -> Sources)"
-        required: true
+        description: "Source key (People -> Sources). Not needed for preview"
+        required: false
+        default: ""
       reason:
         description: "Why (kept in the history)"
+        required: false
+        default: ""
+      sheet:
+        description: "preview: Google Sheets link or ID (shared with the service account as Viewer)"
+        required: false
+        default: ""
+      tab:
+        description: "preview: tab name"
+        required: false
+        default: ""
+      label:
+        description: "preview: what the rows are (MASTER_MENTEE, MASTER_MENTOR, PHD_MENTEE, PHD_MENTOR, EVENT_PARTICIPANT, EVENT_SPEAKER, EVENT_COMMITTEE, MANAGEMENT_CANDIDATE, MANAGEMENT_MEMBER)"
+        required: false
+        default: ""
+      year:
+        description: "preview: year or batch, when the sheet has no year column"
+        required: false
+        default: ""
+      title:
+        description: "preview: name shown on the site"
+        required: false
+        default: ""
+      header_row:
+        description: "preview: row that holds the column names (1 unless the sheet has a banner above them)"
+        required: false
+        default: ""
+      event_column:
+        description: "preview, event sheets only: column that holds the event name"
         required: false
         default: ""
 
@@ -40,18 +75,32 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyyaml==6.0.2
+      # Inputs reach the script as environment variables, never as shell text.
       - name: Update the source state
         env:
           ACTION: ${{ inputs.action }}
           SOURCE: ${{ inputs.source }}
           REASON: ${{ inputs.reason }}
+          SHEET: ${{ inputs.sheet }}
+          TAB: ${{ inputs.tab }}
+          LABEL: ${{ inputs.label }}
+          YEAR: ${{ inputs.year }}
+          TITLE: ${{ inputs.title }}
+          HEADER_ROW: ${{ inputs.header_row }}
+          EVENT_COLUMN: ${{ inputs.event_column }}
           ACTOR: ${{ github.actor }}
-        run: python pipeline/people_sources.py "$ACTION" "$SOURCE" --reason "$REASON" --actor "$ACTOR"
+        run: |
+          if [ "$ACTION" = "preview" ]; then
+            python pipeline/people_sources.py preview --sheet "$SHEET" --tab "$TAB" --label "$LABEL" --year "$YEAR" \
+              --title "$TITLE" --header-row "$HEADER_ROW" --event-column "$EVENT_COLUMN" --reason "$REASON" --actor "$ACTOR"
+          else
+            python pipeline/people_sources.py "$ACTION" "$SOURCE" --reason "$REASON" --actor "$ACTOR"
+          fi
       - name: Commit
         id: commit
         env:
           ACTION: ${{ inputs.action }}
-          SOURCE: ${{ inputs.source }}
+          SOURCE: ${{ inputs.source || inputs.title || inputs.tab }}
           REASON: ${{ inputs.reason }}
           ACTOR: ${{ github.actor }}
         run: |

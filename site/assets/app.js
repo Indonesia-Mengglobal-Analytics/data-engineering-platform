@@ -238,6 +238,7 @@
     }
     store.set("im_pin", pin);
     PIN = pin;
+    loadBrand();
     watchData();
     showEnvironment();
     $("#login").hidden = true;
@@ -310,6 +311,7 @@
       D = await loadAll(PIN);
       WATCH.sig = await dataSignature();
       fitCache.clear();
+      loadBrand();
       ASK.kb = null; ASK.index = null;  // Ask reloads its knowledge base on next use
       buildSearch();
       showEnvironment();
@@ -850,12 +852,14 @@
         <td>${s.status === "registered" ? `<a href="#/catalog/${esc(tableName(s))}">${esc(s.fqn)}</a>${s.warnings.length ? `<div class="muted small">${s.warnings.map(esc).join("<br>")}</div>` : ""}` :
           `<ul class="list-plain small">${s.errors.slice(0, 6).map((e) => `<li>${esc(e)}</li>`).join("")}${s.errors.length > 6 ? `<li>and ${s.errors.length - 6} more</li>` : ""}</ul>`}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No sources found.</td></tr>`}
       </tbody></table></div>
-      ${D.people?.sources ? `<h2 class="section-title">People dataset sources <span class="muted small">· read by the people_dataset job · ${esc(ago(D.people.generated_at))}</span></h2>
+      ${D.people?.sources ? `<h2 class="section-title">People dataset sources <span class="muted small">· read by the people_dataset job · ${esc(ago(D.people.generated_at))}</span>
+        <a class="btn btn-sm" href="#/people/sources" style="float:right">${icon("ingest", 12)} Connect or remove a sheet</a></h2>
       <div class="table-wrap" style="margin-bottom:16px"><table><thead><tr><th>Source tab</th><th>Label</th><th>Status</th><th class="num">Rows</th><th class="num">Excluded</th><th>Details</th></tr></thead><tbody>
-        ${[...D.people.sources, ...(D.people.gold?.mentorship?.sources || []).map((s) => ({ ...s, label: `${s.program}_PAIRING`, status: s.status, rows: s.rows, excluded: null, error: s.error }))].map((s) => `<tr>
+        ${[...D.people.sources, ...(D.people.gold?.mentorship?.sources || []).map((s) => ({ ...s, label: `${s.program}_PAIRING`, status: s.status, rows: s.rows, excluded: null, error: s.error })),
+          ...(D.people.candidates || []).map((s) => ({ ...s, preview: true }))].map((s) => `<tr>
           <td>${icon("sheet")} ${s.spreadsheet_id ? `<a href="https://docs.google.com/spreadsheets/d/${esc(s.spreadsheet_id)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)}</td>
-          <td class="mono small">${esc(s.label)}</td><td>${badge(s.status === "read" ? "registered" : s.status === "archived" ? "skipped" : "unreachable", s.status)}</td><td class="num">${fmtInt(s.rows)}</td><td class="num">${s.excluded == null ? "–" : fmtInt(s.excluded)}</td>
-          <td class="small">${s.status === "read" ? `<a href="#/people/sources">columns used</a>` : esc(s.error || "")}</td></tr>`).join("")}
+          <td class="mono small">${esc(s.label)}</td><td>${s.preview && s.status === "read" ? badge("warn", "in preview") : badge(s.status === "read" ? "registered" : s.status === "archived" ? "skipped" : "unreachable", s.status)}</td><td class="num">${fmtInt(s.rows)}</td><td class="num">${s.excluded == null ? "–" : fmtInt(s.excluded)}</td>
+          <td class="small">${s.preview ? `<a href="#/people/sources">not in people gold yet: see the impact</a>` : s.status === "read" ? `<a href="#/people/sources">columns used, impact if removed</a>` : esc(s.error || "")}</td></tr>`).join("")}
       </tbody></table></div>` : ""}
       <div class="grid grid-2">
         <div class="card"><h3>Add data: the source format</h3><p class="muted">Put a Google Sheet in the live folder (or add its ID to <code>config/platform.yml</code>). It is registered on the next run when it has these tabs:</p>
@@ -1198,9 +1202,9 @@
   const partialNote = () => `<div class="callout warn"><b>Initial load.</b> This data was loaded once through a Google connector, reading only the columns that feed the charts. Personal and free-text columns show "–" until the scheduled pipeline (service account) runs.</div>`;
   const label = (column) => cap(column.replace(/_/g, " ").replace(/\bphd\b/g, "PhD"));
 
-  function hbar(values, color) {
+  function hbar(values, color, mark) {
     const max = Math.max(1, ...values.map((v) => v.count || 0));
-    return `<div class="hbar">${values.map((v) => `<span class="lbl" title="${esc(v.value)}">${esc(v.value)}</span>
+    return `<div class="hbar">${values.map((v) => `<span class="lbl" title="${esc(v.value)}">${mark ? mark(v.value) : ""}${esc(v.value)}</span>
       <span class="track"><span class="fill ${v.folded ? "folded" : ""}" style="width:${v.count ? (100 * v.count) / max : 0}%;${v.folded ? "" : `background:var(${color})`}"></span></span>
       <span class="n">${v.count == null ? "<5" : fmtInt(v.count)}</span>`).join("")}</div>`;
   }
@@ -1287,11 +1291,12 @@
     }
     const stat = (label, value, sub) => `<div class="card stat"><div class="label">${label}</div><div class="value">${value}</div><div class="muted small">${sub}</div></div>`;
     const avg = S.event_goers ? (S.events_attended_total / S.event_goers).toFixed(1) : null;
-    const widget = (title, dist, sub, color, note = "") => {
+    const widget = (title, dist, sub, color, note = "", mark = null) => {
       const vals = dist?.values || [];
       return `<div class="widget w2"><h3>${title}</h3><div class="sub">${sub}${dist?.known != null ? ` · known for ${fmtInt(dist.known)}` : ""}</div>
-        ${vals.length ? hbar(vals, color) : `<p class="muted small">Not enough answers to show.</p>`}${note}</div>`;
+        ${vals.length ? hbar(vals, color, mark) : `<p class="muted small">Not enough answers to show.</p>`}${note}</div>`;
     };
+    const flagMark = (c) => flagImg(c, 16), uniMark = (u) => (uniInfo(u) ? `<span class="hbar-uni">${uniBadge(u, 16)}</span>` : "");
     const isMentor = role.endsWith("MENTOR"), isMentee = role.endsWith("MENTEE");
     const sql = (title, query) => `<li><a href="${esc(sqlLink(query))}">${esc(title)}</a></li>`;
     const roleCol = role === "ALL" ? "" : `is_${role.toLowerCase()}`;
@@ -1308,9 +1313,9 @@
         ${widget("Province", S.province, "Where they live now", "--c1")}
         ${widget("City", S.city, "Where they live now", "--c2")}
         ${widget("Born in", S.birth_province, "Province of birth", "--c3")}
-        ${isMentee ? widget("Target country", S.target_country, "Where they want to study", "--c4") : widget("Studied in", S.study_country, "Country of their master's or PhD", "--c4")}
-        ${isMentor ? "" : widget(isMentee ? "Studied in" : "Target country", isMentee ? S.study_country : S.target_country, isMentee ? "Country of an earlier degree" : "Mentees: where they want to study", "--c5")}
-        ${widget("Institution", S.institution, "Latest university", "--c6")}
+        ${isMentee ? widget("Target country", S.target_country, "Where they want to study", "--c4", "", flagMark) : widget("Studied in", S.study_country, "Country of their master's or PhD", "--c4", "", flagMark)}
+        ${isMentor ? "" : widget(isMentee ? "Studied in" : "Target country", isMentee ? S.study_country : S.target_country, isMentee ? "Country of an earlier degree" : "Mentees: where they want to study", "--c5", "", flagMark)}
+        ${widget("Institution", S.institution, "Latest university", "--c6", "", uniMark)}
         ${widget("Area of study", S.area_of_study, "As answered", "--c7")}
         ${widget("Events attended", { values: S.events_hist }, "People by number of IM events attended", "--c8")}
         ${widget("Mentees per mentor", { values: S.mentees_hist }, "Mentors with at least one pair", "--c1")}
@@ -1336,6 +1341,165 @@
           ${sql("Graph: everything linked to one person", "SELECT e.edge_type, e.year, n.node_type, n.label FROM people.graph_edges e JOIN people.graph_nodes n ON n.node_id = e.dst WHERE e.src = (SELECT person_id FROM people.gold_people WHERE full_name ILIKE '%name here%' LIMIT 1)")}
         </ul></div>`;
   }
+
+  // ---------- brand: country flags and university logos ----------
+  // Flags are files (assets/flags/<iso>.svg, every ISO country); the country -> code table comes with people.json.
+  // University logos come in brand.json: fetched by the people job, sealed like the rest, loaded after login.
+  let BRAND = null;
+  async function loadBrand() {
+    try {
+      const res = await fetch(`data/brand.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      BRAND = await unseal(await res.json(), PIN);
+      // Logos arrive after the first paint: draw them in where they belong.
+      if ($("#ptree") && typeof TREE.redraw === "function") TREE.redraw();
+      else if (/^#\/people(\/gold)?(\?|$)/.test(location.hash) && $("#modal").hidden) route();
+    } catch { /* no logos: the initials are drawn instead */ }
+  }
+  const flagSrc = (country) => { const c = D.people?.countries?.[country]; return c ? `assets/flags/${c}.svg` : null; };
+  const flagImg = (country, w = 18) => { const s = flagSrc(country); return s ? `<img class="flag" src="${s}" alt="" width="${w}" height="${Math.round((w * 2) / 3)}" loading="lazy">` : ""; };
+  const withFlag = (country) => (country ? `${flagImg(country)}${esc(country)}` : "");
+  const uniInfo = (name) => (name && BRAND?.universities?.[name]) || null;
+  const uniLogo = (name) => { const u = uniInfo(name); return (u && BRAND.logos?.[u.domain]) || null; };
+  // Initials the way campuses are known: UI, ITB, NUS, LSE (small words skipped, three letters at most).
+  const UNI_SKIP = new Set(["of", "the", "and", "for", "at", "in", "de", "di", "du", "van", "zu", "dan", "&"]);
+  const uniInitials = (name) => {
+    const words = String(name || "").split(/[\s\-–,()]+/).filter(Boolean);
+    const key = words.filter((w) => !UNI_SKIP.has(w.toLowerCase()));
+    return (key.length ? key : words).slice(0, 3).map((w) => w[0]).join("").toUpperCase() || "?";
+  };
+  // Logo, or the initials in a tinted square when the university has none.
+  const uniBadge = (name, size = 20) => {
+    if (!name) return "";
+    const logo = uniLogo(name);
+    return logo ? `<img class="uni-logo" src="${logo}" alt="" width="${size}" height="${size}">`
+      : `<span class="uni-mono" style="width:${size}px;height:${size}px;font-size:${Math.max(7, Math.round(size * 0.4))}px" aria-hidden="true">${esc(uniInitials(name))}</span>`;
+  };
+  const uniCell = (name) => { if (!name) return ""; const u = uniInfo(name); return `<span class="uni-cell">${uniBadge(name)}<span class="uni-name">${esc(name)}${u?.country ? `<img class="flag sm" src="assets/flags/${u.country.toLowerCase()}.svg" alt="" width="15" height="10" loading="lazy">` : ""}</span></span>`; };
+
+  // ---------- spreadsheet file (.xlsx) ----------
+  // A real Excel workbook built in the browser, with no library: it opens in Excel, Google Sheets, Numbers and
+  // LibreOffice. Text is written as text (never as a formula), numbers as numbers, links as links.
+  const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  async function deflateRaw(u8) {
+    if (typeof CompressionStream === "undefined") return null;
+    try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); } catch { return null; }
+  }
+  async function zipFiles(files, type) {
+    const enc = new TextEncoder(), parts = [], central = [], now = new Date();
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), raw = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(raw);
+      const packed = f.store ? null : await deflateRaw(raw);
+      const body = packed && packed.length < raw.length ? packed : raw, method = body === raw ? 0 : 8;
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true); local.setUint16(8, method, true);
+      local.setUint16(10, time, true); local.setUint16(12, date, true); local.setUint32(14, crc, true); local.setUint32(18, body.length, true);
+      local.setUint32(22, raw.length, true); local.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(local.buffer), name, body);
+      const cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true); cen.setUint16(10, method, true);
+      cen.setUint16(12, time, true); cen.setUint16(14, date, true); cen.setUint32(16, crc, true); cen.setUint32(20, body.length, true);
+      cen.setUint32(24, raw.length, true); cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+      central.push(new Uint8Array(cen.buffer), name);
+      offset += 30 + name.length + body.length;
+    }
+    const size = central.reduce((s, p) => s + p.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type });
+  }
+  const xmlEsc = (v) => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
+  const colLetter = (i) => { let s = ""; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
+  // The IM logo as PNG bytes for the workbook: drawn from assets/logo.svg; assets/logo.png is the fallback.
+  async function logoPng() {
+    try {
+      const svg = await (await fetch("assets/logo.svg")).text();
+      const img = new Image();
+      const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+      const c = document.createElement("canvas"); c.width = c.height = 192;
+      c.getContext("2d").drawImage(img, 0, 0, 192, 192);
+      URL.revokeObjectURL(url);
+      const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+      if (blob) return new Uint8Array(await blob.arrayBuffer());
+    } catch { /* fall through to the PNG file */ }
+    try { const res = await fetch("assets/logo.png"); if (res.ok) return new Uint8Array(await res.arrayBuffer()); } catch { /* workbook without a logo */ }
+    return null;
+  }
+  // cells: [header row, ...rows]. about: [[item, value]]. Returns a Blob.
+  async function buildXlsx({ title, subtitle, cells, about, sheet = "People" }) {
+    const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const head = cells[0], rows = cells.slice(1), ncol = head.length, HEAD_ROW = 5, last = HEAD_ROW + rows.length;
+    const text = (ref, v, s) => `<c r="${ref}" t="inlineStr"${s ? ` s="${s}"` : ""}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    const cell = (ref, v) => {
+      if (v == null || v === "") return "";
+      if (typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}"><v>${v}</v></c>`;
+      const s = String(v);
+      if (/^https?:\/\/[^\s"]{4,240}$/.test(s)) return `<c r="${ref}" t="str" s="3"><f>HYPERLINK("${xmlEsc(s)}","${xmlEsc(s)}")</f><v>${xmlEsc(s)}</v></c>`;
+      return text(ref, s.length > 32000 ? s.slice(0, 32000) : s);
+    };
+    const widths = head.map((h, c) => {
+      const lens = rows.slice(0, 2000).map((r) => String(r[c] ?? "").length).sort((a, b) => a - b);
+      return Math.max(8, Math.min(48, Math.max(String(h).length + 4, (lens[Math.floor(lens.length * 0.9)] || 0) + 2)));
+    });
+    const out = [`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS} xmlns:r="${REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colLetter(ncol - 1)}${last}"/>`,
+      `<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${HEAD_ROW}" topLeftCell="A${HEAD_ROW + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>`,
+      `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`,
+      `<row r="1" ht="24" customHeight="1">${text("B1", title, 1)}</row><row r="2" ht="16" customHeight="1">${text("B2", subtitle, 4)}</row>`,
+      `<row r="3" ht="16" customHeight="1">${text("B3", `${rows.length.toLocaleString("en-US")} rows · ${ncol} columns · details in the "About" sheet`, 4)}</row><row r="4" ht="6" customHeight="1"/>`,
+      `<row r="${HEAD_ROW}" ht="20" customHeight="1">${head.map((h, c) => text(`${colLetter(c)}${HEAD_ROW}`, h, 2)).join("")}</row>`];
+    for (let i = 0; i < rows.length; i++) {
+      const r = HEAD_ROW + 1 + i, row = rows[i];
+      let s = `<row r="${r}">`;
+      for (let c = 0; c < ncol; c++) s += cell(`${colLetter(c)}${r}`, row[c]);
+      out.push(`${s}</row>`);
+    }
+    const png = await logoPng();
+    out.push(`</sheetData><autoFilter ref="A${HEAD_ROW}:${colLetter(ncol - 1)}${last}"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/>${png ? '<drawing r:id="rId1"/>' : ""}</worksheet>`);
+    const aboutXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="2" width="96" customWidth="1"/></cols><sheetData>${
+      about.map(([k, v], i) => `<row r="${i + 1}">${text(`A${i + 1}`, k, i ? 5 : 1)}${text(`B${i + 1}`, v, i ? 0 : 4)}</row>`).join("")}</sheetData></worksheet>`;
+    const safe = sheet.replace(/[\[\]:*?/\\']/g, " ").slice(0, 31).trim() || "People";
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const files = [
+      { name: "[Content_Types].xml", data: `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${png ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ""}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
+      { name: "_rels/.rels", data: `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>` },
+      { name: "docProps/core.xml", data: `${X}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xmlEsc(title)}</dc:title><dc:creator>IM Data Platform</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
+      { name: "xl/workbook.xml", data: `${X}<workbook ${NS} xmlns:r="${REL}"><bookViews><workbookView/></bookViews><sheets><sheet name="${xmlEsc(safe)}" sheetId="1" r:id="rId1"/><sheet name="About" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${xmlEsc(safe)}'!$A$${HEAD_ROW}:$${colLetter(ncol - 1)}$${last}</definedName></definedNames></workbook>` },
+      { name: "xl/_rels/workbook.xml.rels", data: `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
+      // Styles: 0 plain, 1 title, 2 header (white on IM red), 3 link, 4 muted, 5 bold.
+      { name: "xl/styles.xml", data: `${X}<styleSheet ${NS}><fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF11171C"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF5F7281"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC8102E"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+      { name: "xl/worksheets/sheet1.xml", data: out.join("") },
+      { name: "xl/worksheets/sheet2.xml", data: aboutXml },
+    ];
+    if (png) {
+      const EMU = 9525 * 44;
+      files.push({ name: "xl/worksheets/_rels/sheet1.xml.rels", data: `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing1.xml"/></Relationships>` },
+        { name: "xl/drawings/drawing1.xml", data: `${X}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>76200</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="${EMU}" cy="${EMU}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="IM logo" descr="Indonesia Mengglobal"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${REL}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${EMU}" cy="${EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>` },
+        { name: "xl/drawings/_rels/drawing1.xml.rels", data: `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/image" Target="../media/image1.png"/></Relationships>` },
+        { name: "xl/media/image1.png", data: png, store: true });
+    }
+    return zipFiles(files, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }
+  const saveBlob = (blob, name) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  // Copy inside the click itself (works where the newer clipboard call is blocked or needs focus).
+  const copyNow = (textValue) => {
+    const ta = document.createElement("textarea");
+    ta.value = textValue; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  };
+  // A cell that starts with = + - or @ would run as a formula in a pasted or imported sheet: keep it as text.
+  const plainCell = (v) => { const s = String(v ?? ""); return typeof v !== "number" && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; };
 
   // ---------- people tree ----------
   // Left-to-right tidy tree with orthogonal (right-angle) edges. Children of one parent share a single
@@ -1364,7 +1528,11 @@
     mentored: false, yearFrom: "", yearTo: "", expanded: new Set(["root"]), caps: new Map(), selected: null,
     prev: new Map(), els: new Map(), auto: true, origin: "", minYears: 0, linked: false, dupOnly: false, mdiv: "", mpos: "", mlevel: "",
     field: "", univ: "", tsorts: {}, ttab: "people", tpage: 1,
+    // focus: one person picked from the search (the tree and the table show only them). src: people of one source sheet.
+    focus: null, src: "", srcOnly: false, redraw: null,
   };
+  const TREE_FILTER_DEFAULTS = () => ({ q: "", roles: new Set(), regions: new Set(), province: "", lives: "any", country: "", minEvents: 0, mentored: false,
+    yearFrom: "", yearTo: "", origin: "", minYears: 0, linked: false, dupOnly: false, mdiv: "", mpos: "", mlevel: "", field: "", univ: "", focus: null, src: "", srcOnly: false });
   const NODE_W = 216, NODE_H = 40, COL = NODE_W + 64, ROW = 50, PAD = 24, CAP = 40;
   // Caption shown above a group label, so the label itself can be just the value ("Content Writer", not "Applied: Content W…").
   const KIND_CAPTION = { group: "Program", role: "Role", region: "Region", province: "Province", city: "City", country: "Country",
@@ -1395,7 +1563,7 @@
         bcity: r[f.birth_city], bprov: r[f.birth_province], bregion: r[f.birth_region], origin: r[f.origin_country],
         yrs: r[f.years_with_im] || 0, li: r[f.linkedin], prof: r[f.profile], emv: r[f.email_variants] || 1 };
       Object.assign(p, { mpos: r[f.mgmt_position], mdiv: r[f.mgmt_division], mlevel: r[f.mgmt_level], mhist: r[f.mgmt_history], applied: r[f.applied_position],
-        field: r[f.area_of_study], tuniv: r[f.target_university] });
+        field: r[f.area_of_study], tuniv: r[f.target_university], srcs: (f.sources != null && r[f.sources]) || [] });
       if (!p.name) { p.unnamed = true; p.email = r[f.email_hint] || ""; p.name = `No name · ${p.email || "email hidden"}`; } else p.name = niceName(p.name);
       p.nk = normSearch(p.unnamed ? p.email : p.name);
       p.hay = [p.name, p.city, p.province, p.region, p.country, p.study, p.target, p.inst, p.tuniv, p.field, p.bcity, p.bprov, p.bregion, p.origin, p.mpos, p.mdiv, p.applied, ...p.roles.map(roleName)]
@@ -1421,8 +1589,10 @@
       dups.get(i).push({ di, type, others: ids.filter((x) => x !== i), detail });
     }));
     const unnamedWhy = new Map((d.unnamed || []).map(([i, cause, srcs]) => [i, { cause, srcs }]));
+    const titles = new Map([...(D.people?.sources || []), ...(D.people?.gold?.mentorship?.sources || [])].map((s) => [s.key, s.title]));
     DIR = { src: d, people, mentees, mentors, events, eventsOf, pairs: d.mentorships, dups, dupList: d.duplicates || [], unnamedWhy,
-      suspects: d.suspects || [] };
+      suspects: d.suspects || [], sourceKeys: d.source_keys || [], sourceIndex: new Map((d.source_keys || []).map((k, i) => [k, i])),
+      sourceTitle: (i) => titles.get((d.source_keys || [])[i]) || (d.source_keys || [])[i] || "" };
     return DIR;
   }
 
@@ -1449,7 +1619,8 @@
     if (!tokens.length) return null;
     const scored = people.map((p) => [p, nameScore(p, qn, tokens)]).filter(([, sc]) => sc > 0);
     const best = Math.max(0, ...scored.map(([, sc]) => sc));
-    const floor = best >= 90 ? 90 : best >= 80 ? 80 : best >= 60 ? 60 : best >= 30 ? 30 : 1;
+    // A full name (two words or more) that matches someone exactly shows only them, not also "Hani Ramadhani".
+    const floor = best === 100 && tokens.length > 1 ? 100 : best >= 90 ? 90 : best >= 80 ? 80 : best >= 60 ? 60 : best >= 30 ? 30 : 1;
     return new Map(scored.filter(([, sc]) => sc >= floor).map(([p, sc]) => [p.i, sc]));
   }
 
@@ -1463,9 +1634,14 @@
   };
 
   function treeFilter(dir) {
-    const t = TREE, hits = t.q.trim() ? searchPeople(dir.people, t.q) : null;
+    const t = TREE;
+    // One person picked from the suggestions, a link or the top search: the tree and the table show only them.
+    if (t.focus != null && dir.people[t.focus]) return [dir.people[t.focus]];
+    const hits = t.q.trim() ? searchPeople(dir.people, t.q) : null;
+    const si = t.src ? dir.sourceIndex.get(t.src) : null;
     return dir.people.filter((p) => {
       if (hits && !hits.has(p.i)) return false;
+      if (t.src && (si == null || !p.srcs.includes(si) || (t.srcOnly && p.srcs.length !== 1))) return false;
       if (t.field && p.field !== t.field) return false;
       if (t.univ && p.inst !== t.univ && p.tuniv !== t.univ) return false;
       if (t.roles.size && !p.roles.some((r) => t.roles.has(r))) return false;
@@ -1554,8 +1730,11 @@
         if (!ids.some((i) => keep.has(i))) return;
         const prob = dir.dupList[di][3];
         const label = ids.map((i) => dir.people[i].name.split(/\s+/)[0]).join(" · ");
-        for (const i of ids) addPath(root, [{ kind: "dtype", label: DUP_TYPES[type] || type, color: "--c2" },
-          { kind: "pair", label: `${prob != null ? `${Math.round(prob * 100)}% ` : ""}${label} #${di + 1}`, color: "--c2" }], dir.people[i]);
+        for (const i of ids) {
+          const leaf = addPath(root, [{ kind: "dtype", label: DUP_TYPES[type] || type, color: "--c2" },
+            { kind: "pair", label: `${prob != null ? `${Math.round(prob * 100)}% ` : ""}${label} #${di + 1}`, color: "--c2" }], dir.people[i]);
+          if (!keep.has(i)) leaf.ctx = "possible duplicate of a match";
+        }
       });
     } else if (v === "study") {
       for (const p of people) for (const r of p.roles.filter(shown)) {
@@ -1572,11 +1751,12 @@
         const g = ROLE_GROUP[`${prog}_MENTOR`];
         const segs = [{ kind: "group", label: g.key, color: g.color }, { kind: "year", label: String(year ?? "Year not stated"), color: "--c9" }];
         const mn = addPath(root, segs, mentor);
+        if (!keep.has(a)) mn.ctx = "mentor of a match";
         mn.people.add(b);
         root.people.add(b);
         let n = root; for (const s of segs) { n = n.children.get(`${n.key}/${s.kind}:${s.label}`); n.people.add(b); }
         const key = `${mn.key}/p:${b}`;
-        if (!mn.children.has(key)) { const leaf = tnode(key, mentee.name, "person", roleColor(`${prog}_MENTEE`)); leaf.person = b; leaf.people.add(b); mn.children.set(key, leaf); }
+        if (!mn.children.has(key)) { const leaf = tnode(key, mentee.name, "person", roleColor(`${prog}_MENTEE`)); leaf.person = b; leaf.people.add(b); mn.children.set(key, leaf); if (!keep.has(b)) leaf.ctx = "mentee of a match"; }
       }
     } else if (v === "event") {
       const keep = new Set(people.map((p) => p.i));
@@ -1673,7 +1853,7 @@
     if (n.kind === "person") {
       const p = dir.people[n.person];
       const q = TREE.q.trim().toLowerCase();
-      const hit = q && p.name.toLowerCase().includes(q);
+      const hit = q && !n.ctx && TREE.focus == null && p.name.toLowerCase().includes(q);
       const sub = [TREE.view === "mgmt" || TREE.mpos || TREE.mdiv || TREE.mlevel ? (p.mpos || (p.applied ? `applied: ${p.applied}` : "")) : "",
         TREE.view === "role" || TREE.view === "field" ? "" : p.city || p.province || (p.country && p.country !== "Indonesia" ? p.country : ""), p.yrs ? `${p.yrs} yr${p.yrs > 1 ? "s" : ""}` : "",
         p.ev ? `${p.ev} ev` : "", p.mm ? `${p.mm} mentee${p.mm > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
@@ -1688,9 +1868,10 @@
         label = fits || at < 0 ? email : email.slice(0, at);
         subline = [fits || at < 0 ? "No name" : `${email.slice(at)} · No name`, sub].filter(Boolean).join(" · ");
       }
-      return `<rect class="tn-box person ${sel ? "sel" : ""} ${hit ? "hit" : ""}" width="${NODE_W}" height="${NODE_H}" rx="16"/>
-        <circle cx="17" cy="${NODE_H / 2}" r="12" fill="var(${p.unnamed ? "--c9" : n.color})"/><text class="tn-ini" x="17" y="${NODE_H / 2 + 3.5}" text-anchor="middle">${esc(initials(p.name))}</text>
-        <title>${esc(p.name)}${sub ? ` · ${esc(sub)}` : ""}</title>
+      if (n.ctx) subline = [n.ctx, subline].filter(Boolean).join(" · ");
+      return `<rect class="tn-box person ${sel ? "sel" : ""} ${hit ? "hit" : ""} ${n.ctx ? "ctx" : ""}" width="${NODE_W}" height="${NODE_H}" rx="16"/>
+        <circle cx="17" cy="${NODE_H / 2}" r="12" fill="var(${p.unnamed || n.ctx ? "--c9" : n.color})"/><text class="tn-ini" x="17" y="${NODE_H / 2 + 3.5}" text-anchor="middle">${esc(initials(p.name))}</text>
+        <title>${esc(p.name)}${sub ? ` · ${esc(sub)}` : ""}${n.ctx ? ` · shown because they are the ${esc(n.ctx)}` : ""}</title>
         <text class="tn-label ${p.unnamed ? "unnamed" : ""}" x="36" y="${subline ? 17 : NODE_H / 2 + 4}">${esc(fitText(label, room, 12.5, 500))}</text>
         ${subline ? `<text class="tn-sub" x="36" y="31">${esc(fitText(subline, room, 10.5, 400))}</text>` : ""}
         ${dup ? `<circle class="tn-dup" cx="${NODE_W - (canOpen ? 30 : 12)}" cy="9" r="4"><title>Possible duplicate: see details</title></circle>` : ""}
@@ -1698,24 +1879,34 @@
         ${canOpen ? `<g class="tn-toggle" transform="translate(${NODE_W - 14},${NODE_H / 2})"><circle r="8"/><path d="${open ? "M-3.5,0H3.5" : "M-3.5,0H3.5M0,-3.5V3.5"}"/></g>` : ""}`;
     }
     const count = fmtInt(n.people.size);
+    // The IM logo on the root, the flag on a country, the logo (or initials) on a university; a colour bar on the rest.
+    const flag = n.kind === "country" ? flagSrc(n.label) : null;
+    const uni = n.kind === "university" && !/not stated$/i.test(n.label);
+    const logo = uni ? uniLogo(n.label) : null;
+    const mid = NODE_H / 2;
+    const lead = n.kind === "root" ? `<image href="assets/logo.svg" x="8" y="${mid - 12}" width="24" height="24"/>`
+      : flag ? `<image href="${flag}" x="9" y="${mid - 7}" width="21" height="14" preserveAspectRatio="xMidYMid slice"/><rect class="tn-flag-edge" x="9" y="${mid - 7}" width="21" height="14" rx="1.5"/>`
+      : logo ? `<rect class="tn-logo-bg" x="7" y="${mid - 12}" width="24" height="24" rx="5"/><image href="${logo}" x="9" y="${mid - 10}" width="20" height="20" preserveAspectRatio="xMidYMid meet"/>`
+      : uni ? `<rect class="tn-mono" x="7" y="${mid - 12}" width="24" height="24" rx="5"/><text class="tn-mono-t" x="19" y="${mid + 3.2}" text-anchor="middle">${esc(uniInitials(n.label))}</text>` : "";
+    const tx = lead ? 38 : 18;
     return `<rect class="tn-box group ${n.kind}" width="${NODE_W}" height="${NODE_H}" rx="7"/>
-      <rect class="tn-accent" width="4" height="${NODE_H - 12}" x="7" y="6" rx="2" fill="var(${n.color})"/>
+      ${lead || `<rect class="tn-accent" width="4" height="${NODE_H - 12}" x="7" y="6" rx="2" fill="var(${n.color})"/>`}
       <title>${esc(KIND_CAPTION[n.kind] ? `${KIND_CAPTION[n.kind]}: ` : "")}${esc(n.label)} · ${count} people</title>
-      ${groupText(n, NODE_W - 18 - 8 - (canOpen ? 24 : 4) - textWidth(count, 11.5, 600) - 8)}
+      ${groupText(n, NODE_W - tx - 8 - (canOpen ? 24 : 4) - textWidth(count, 11.5, 600) - 8, tx)}
       <g transform="translate(${NODE_W - (canOpen ? 30 : 10)},${NODE_H / 2})"><text class="tn-count" text-anchor="end" y="4">${count}</text></g>
       ${canOpen ? `<g class="tn-toggle" transform="translate(${NODE_W - 14},${NODE_H / 2})"><circle r="8"/><path d="${open ? "M-3.5,0H3.5" : "M-3.5,0H3.5M0,-3.5V3.5"}"/></g>` : ""}`;
   }
 
   // Group label: caption + value on one line each; a value too long for one line takes both lines instead.
-  function groupText(n, maxPx) {
+  function groupText(n, maxPx, x = 18) {
     const cap = n.kind === "root" ? "" : KIND_CAPTION[n.kind] || "";
     if (textWidth(n.label, 12.5, 600) <= maxPx || !n.label.includes(" ")) {
       const one = fitText(n.label, maxPx, 12.5, 600);
-      return cap ? `<text class="tn-cap" x="18" y="15">${esc(cap.toUpperCase())}</text><text class="tn-label grp" x="18" y="30">${esc(one)}</text>`
-        : `<text class="tn-label grp" x="18" y="${NODE_H / 2 + 4}">${esc(one)}</text>`;
+      return cap ? `<text class="tn-cap" x="${x}" y="15">${esc(cap.toUpperCase())}</text><text class="tn-label grp" x="${x}" y="30">${esc(one)}</text>`
+        : `<text class="tn-label grp" x="${x}" y="${NODE_H / 2 + 4}">${esc(one)}</text>`;
     }
     const [a, b] = wrapTwo(n.label, maxPx, 12, 600);
-    return `<text class="tn-label grp two" x="18" y="17">${esc(a)}</text><text class="tn-label grp two" x="18" y="31">${esc(b)}</text>`;
+    return `<text class="tn-label grp two" x="${x}" y="17">${esc(a)}</text><text class="tn-label grp two" x="${x}" y="31">${esc(b)}</text>`;
   }
 
   function peopleTree(P) {
@@ -1726,6 +1917,7 @@
       <section class="tree-main">
         <div class="card tree-toolbar" id="tree-toolbar"></div>
         <div class="tree-stage card"><div class="tree-scroll" id="tree-scroll"><div id="ptree" role="tree" aria-label="People tree"></div></div>
+          <div class="tree-empty" id="tree-empty" hidden></div>
           <aside class="tree-detail" id="tree-detail" hidden aria-live="polite"></aside></div>
         <div class="card tree-table" id="tree-table" aria-live="polite"></div>
       </section></div>`;
@@ -1749,6 +1941,19 @@
     const univsFor = (fld) => countSort(dir.people.filter((p) => !fld || p.field === fld).map((p) => p.inst || p.tuniv));
     const origins = [...new Set(dir.people.map(originOf))].sort((a, b) => (a === "Not stated") - (b === "Not stated") || (a === "Abroad") - (b === "Abroad") || a.localeCompare(b));
     const regions = [...new Set(dir.people.map((p) => placeOf(p) || "Not stated"))].sort((a, b) => (a === "Not stated") - (b === "Not stated") || (a === "Abroad") - (b === "Abroad") || a.localeCompare(b));
+    const srcOptions = dir.sourceKeys.map((k, i) => [k, dir.sourceTitle(i)]).filter(([k], i) => dir.people.some((p) => p.srcs.includes(i)));
+    const isFiltered = () => !!(TREE.focus != null || TREE.q.trim() || TREE.roles.size || TREE.regions.size || TREE.province || TREE.lives !== "any" || TREE.country || TREE.minEvents || TREE.mentored
+      || TREE.yearFrom || TREE.yearTo || TREE.minYears || TREE.linked || TREE.dupOnly || TREE.mdiv || TREE.mpos || TREE.mlevel || TREE.field || TREE.univ || TREE.src);
+    // What narrows the view right now, in words (toolbar chips and the "About" sheet of an export).
+    const activeList = () => (TREE.focus != null
+      // One person is shown: the other filters wait until "Show everyone".
+      ? [`Only ${dir.people[TREE.focus].unnamed ? dir.people[TREE.focus].email : dir.people[TREE.focus].name}`]
+      : [TREE.q && `“${TREE.q}”`,
+      ...[...TREE.roles].map(roleName), ...TREE.regions, TREE.province, TREE.lives !== "any" && (TREE.lives === "id" ? "In Indonesia" : "Abroad"),
+      TREE.country, TREE.minEvents && `${TREE.minEvents}+ events`, TREE.mentored && "Mentored someone",
+      TREE.field, TREE.univ, TREE.mlevel, TREE.mdiv, TREE.mpos, TREE.minYears && `${TREE.minYears}+ years with IM`, TREE.linked && "Has a link", TREE.dupOnly && "Possible duplicates",
+      (TREE.yearFrom || TREE.yearTo) && `${TREE.yearFrom || "…"}–${TREE.yearTo || "…"}`,
+      TREE.src && `${TREE.srcOnly ? "Only in" : "In"} ${dir.sourceTitle(dir.sourceIndex.get(TREE.src))}`]).filter(Boolean);
     let anim = null, layoutNow = null;
 
     const drawFilters = () => {
@@ -1778,9 +1983,15 @@
           <label class="tf-check"><input type="checkbox" id="tf-dup" ${TREE.dupOnly ? "checked" : ""}> Possible duplicate</label>
           <div class="tf-row"><label class="tf-field"><span>Active from</span><select id="tf-from"><option value="">Any</option>${years.map((y) => opt(y, TREE.yearFrom)).join("")}</select></label>
           <label class="tf-field"><span>to</span><select id="tf-to"><option value="">Any</option>${years.map((y) => opt(y, TREE.yearTo)).join("")}</select></label></div></div>
+        ${srcOptions.length ? `<div class="tf-sec"><div class="tf-h">Source sheet</div>
+          <label class="tf-field"><span>People who are in</span><select id="tf-src"><option value="">Any source</option>${srcOptions.map(([k, title]) => opt(k, TREE.src, title)).join("")}</select></label>
+          <label class="tf-check"><input type="checkbox" id="tf-srconly" ${TREE.srcOnly ? "checked" : ""} ${TREE.src ? "" : "disabled"}> and in no other source</label></div>` : ""}
         <button type="button" class="btn btn-sm tf-reset" id="tf-reset">Reset filters</button>`;
       const f = $("#tree-filters");
-      const changed = () => { TREE.auto = true; TREE.tpage = 1; render(); drawFilters(); };
+      // Any filter change leaves the one-person view: the filters describe a group again.
+      const changed = () => { TREE.focus = null; TREE.auto = true; TREE.tpage = 1; render(); drawFilters(); };
+      $("#tf-src")?.addEventListener("change", (e) => { TREE.src = e.target.value; if (!TREE.src) TREE.srcOnly = false; changed(); });
+      $("#tf-srconly")?.addEventListener("change", (e) => { TREE.srcOnly = e.target.checked; changed(); });
       $$("[data-role]", f).forEach((b) => b.addEventListener("click", () => { const r = b.dataset.role; TREE.roles.has(r) ? TREE.roles.delete(r) : TREE.roles.add(r); changed(); }));
       $$("[data-region]", f).forEach((b) => b.addEventListener("click", () => { const r = b.dataset.region; TREE.regions.has(r) ? TREE.regions.delete(r) : TREE.regions.add(r); TREE.province = ""; changed(); }));
       $$("[data-lives]", f).forEach((b) => b.addEventListener("click", () => { TREE.lives = b.dataset.lives; changed(); }));
@@ -1798,39 +2009,58 @@
       $("#tf-dup").addEventListener("change", (e) => { TREE.dupOnly = e.target.checked; changed(); });
       $("#tf-from").addEventListener("change", (e) => { TREE.yearFrom = e.target.value; changed(); });
       $("#tf-to").addEventListener("change", (e) => { TREE.yearTo = e.target.value; changed(); });
-      $("#tf-reset").addEventListener("click", () => {
-        Object.assign(TREE, { q: "", roles: new Set(), regions: new Set(), province: "", lives: "any", country: "", minEvents: 0, mentored: false, yearFrom: "", yearTo: "",
-          origin: "", minYears: 0, linked: false, dupOnly: false, mdiv: "", mpos: "", mlevel: "", field: "", univ: "" });
-        TREE.expanded = new Set(["root"]); TREE.selected = null;
-        const box = $("#tree-detail"); box.classList.remove("open"); box.hidden = true;
-        changed();
-      });
+      $("#tf-reset").addEventListener("click", resetAll);
       let timer = null;
       const q = $("#tf-q");
-      q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { TREE.q = q.value; TREE.auto = true; render(); drawHits(); }, 160); });
+      // Typing searches again: the one-person view ends, and old open branches are folded so only matches show.
+      q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => {
+        TREE.q = q.value; TREE.focus = null; TREE.expanded = new Set(["root"]); TREE.auto = true; TREE.tpage = 1; render(); drawHits(); }, 160); });
+      q.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        const first = $("[data-hit]", $("#tf-hits"));
+        if (first) { e.preventDefault(); reveal(+first.dataset.hit); }
+      });
       drawHits();
     };
+    const resetAll = () => {
+      Object.assign(TREE, TREE_FILTER_DEFAULTS());
+      TREE.expanded = new Set(["root"]); TREE.selected = null; TREE.auto = true; TREE.tpage = 1;
+      const box = $("#tree-detail"); box.classList.remove("open"); box.hidden = true;
+      drawFilters(); render();
+    };
+    // Leave the one-person view and go back to everyone (under the filters that are set).
+    const showEveryone = () => { TREE.focus = null; TREE.q = ""; TREE.expanded = new Set(["root"]); TREE.auto = true; TREE.tpage = 1; drawFilters(); render(); };
 
     const drawHits = () => {
       const box = $("#tf-hits");
       if (!box) return;
+      if (TREE.focus != null) {
+        const p = dir.people[TREE.focus];
+        box.innerHTML = `<div class="tf-focus"><span class="ini" style="background:var(${p.unnamed ? "--c9" : roleColor(p.roles[0])})">${esc(initials(p.name))}</span>
+          <span>Showing only <b>${esc(p.unnamed ? p.email : p.name)}</b></span><button type="button" class="linkish" data-everyone>Show everyone</button></div>`;
+        $("[data-everyone]", box).addEventListener("click", showEveryone);
+        return;
+      }
       if (!TREE.q.trim()) { box.innerHTML = ""; return; }
       const ranked = searchPeople(dir.people, TREE.q);
       const hits = treeFilter(dir).sort((a, b) => (ranked?.get(b.i) || 0) - (ranked?.get(a.i) || 0) || a.name.localeCompare(b.name)).slice(0, 6);
       box.innerHTML = hits.length ? hits.map((p) => `<button type="button" data-hit="${p.i}"><span class="ini" style="background:var(${p.unnamed ? "--c9" : roleColor(p.roles[0])})">${esc(initials(p.name))}</span>
         <span><b>${esc(p.unnamed ? p.email : p.name)}</b>${p.unnamed ? `<small>No name</small>` : ""}<small>${esc([p.roles.slice(0, 2).map(roleName).join(", ") + (p.roles.length > 2 ? ` +${p.roles.length - 2}` : ""), p.city || p.province || p.country].filter(Boolean).join(" · "))}</small></span></button>`).join("")
         : `<p class="muted small">No one matches.</p>`;
+      if (hits.length > 1) box.insertAdjacentHTML("afterbegin", `<p class="muted small tf-hint">Pick a person to show only them.</p>`);
       $$("[data-hit]", box).forEach((b) => b.addEventListener("click", () => reveal(+b.dataset.hit)));
     };
 
-    const drawToolbar = (count, total) => {
-      const active = [TREE.q && `“${TREE.q}”`, ...[...TREE.roles].map(roleName), ...TREE.regions, TREE.province, TREE.lives !== "any" && (TREE.lives === "id" ? "In Indonesia" : "Abroad"),
-        TREE.country, TREE.minEvents && `${TREE.minEvents}+ events`, TREE.mentored && "Mentored someone",
-        TREE.field, TREE.univ, TREE.mlevel, TREE.mdiv, TREE.mpos, TREE.minYears && `${TREE.minYears}+ years with IM`, TREE.linked && "Has a link", TREE.dupOnly && "Possible duplicates", (TREE.yearFrom || TREE.yearTo) && `${TREE.yearFrom || "…"}–${TREE.yearTo || "…"}`].filter(Boolean);
+    const drawToolbar = (count, total, linked = 0) => {
+      const active = activeList();
+      const focused = TREE.focus != null;
       $("#tree-toolbar").innerHTML = `<div class="seg views">${TREE_VIEWS.map(([v, l]) => `<button type="button" data-view="${v}" class="${TREE.view === v ? "on" : ""}">${l}</button>`).join("")}</div>
-        <div class="tt-meta"><b>${fmtInt(count)}</b> <span class="muted">of ${fmtInt(total)} people</span>${TREE.view === "role" && count <= 20 && TREE.q.trim() ? `<span class="muted small">· shown once under each role they hold</span>` : ""}${active.length ? `<span class="tt-chips">${active.map((a) => `<span>${esc(a)}</span>`).join("")}</span>` : ""}</div>
+        <div class="tt-meta"><b>${fmtInt(count)}</b> <span class="muted">of ${fmtInt(total)} people</span>${TREE.view === "role" && count <= 20 && isFiltered() ? `<span class="muted small">· shown once under each role they hold</span>` : ""}
+          ${linked ? `<span class="muted small">· plus ${fmtInt(linked)} linked ${linked === 1 ? "person" : "people"} (mentor, mentee or possible duplicate), with a dashed outline</span>` : ""}
+          ${active.length ? `<span class="tt-chips">${active.map((a, i) => (focused && i === 0 ? `<button type="button" class="tt-focus" data-everyone title="Show everyone again">${esc(a)} <b aria-hidden="true">✕</b></button>` : `<span>${esc(a)}</span>`)).join("")}</span>` : ""}</div>
         <div class="tt-actions"><button type="button" class="btn btn-sm" data-act="collapse">Collapse</button><button type="button" class="btn btn-sm" data-act="level">Expand a level</button></div>`;
       $$("[data-view]", $("#tree-toolbar")).forEach((b) => b.addEventListener("click", () => { TREE.view = b.dataset.view; TREE.expanded = new Set(["root"]); TREE.caps = new Map(); TREE.auto = true; render(); }));
+      $("[data-everyone]", $("#tree-toolbar"))?.addEventListener("click", showEveryone);
       $("[data-act=collapse]").addEventListener("click", () => { TREE.expanded = new Set(["root"]); TREE.auto = false; render(); });
       $("[data-act=level]").addEventListener("click", () => {
         const lay = layoutNow;
@@ -1845,10 +2075,10 @@
     const autoExpand = (root, count) => {
       if (!TREE.auto) return;
       TREE.auto = false;
-      const filtered = TREE.q.trim() || TREE.roles.size || TREE.regions.size || TREE.province || TREE.lives !== "any" || TREE.country || TREE.minEvents || TREE.mentored || TREE.yearFrom || TREE.yearTo
-        || TREE.minYears || TREE.linked || TREE.dupOnly || TREE.view === "dups" || TREE.mdiv || TREE.mpos || TREE.mlevel || TREE.field || TREE.univ;
+      const filtered = isFiltered() || TREE.view === "dups";
       const limit = filtered && count <= 60 ? 99 : filtered && count <= 400 ? 3 : 1;
-      const walk = (n, depth) => { if (depth < limit && n.children.size) { TREE.expanded.add(n.key); n.children.forEach((c) => c.kind !== "person" && walk(c, depth + 1)); } };
+      // A mentor is a person with people under them: open those too, or a mentee found by the search stays hidden.
+      const walk = (n, depth) => { if (depth < limit && n.children.size) { TREE.expanded.add(n.key); n.children.forEach((c) => (c.kind !== "person" || c.children.size) && walk(c, depth + 1)); } };
       walk(root, 0);
       // Then open every branch that has only one child group, until the tree splits.
       const chain = (n) => {
@@ -1873,11 +2103,33 @@
         setTimeout(() => sc.scrollTo({ left: Math.max(0, deepest + COL + NODE_W + 40 - sc.clientWidth), behavior: reduce ? "auto" : "smooth" }), reduce ? 0 : 200);
       }
       layoutNow = lay;
-      drawToolbar(people.length, dir.people.length);
+      const keep = new Set(people.map((p) => p.i));
+      drawToolbar(people.length, dir.people.length, isFiltered() ? [...root.people].filter((i) => !keep.has(i)).length : 0);
+      drawEmpty(people, root);
       drawTable(lay);
       svg.setAttribute("width", lay.width); svg.setAttribute("height", lay.height);
       svg.setAttribute("viewBox", `0 0 ${lay.width} ${lay.height}`);
       animateTo(lay);
+    };
+
+    // Nothing to draw: say why and offer the way out, instead of an empty canvas.
+    const NOT_IN_VIEW = { mgmt: "no management position or application", mentor: "no mentor–mentee pair in the pairing sheets", event: "no event attendance",
+      dups: "no possible duplicate", study: "none of the roles shown", years: "none of the roles shown", role: "none of the roles shown" };
+    const drawEmpty = (people, root) => {
+      const box = $("#tree-empty");
+      if (!box) return;
+      const none = !people.length, outside = !none && !root.children.size;
+      box.hidden = !(none || outside);
+      if (box.hidden) { box.innerHTML = ""; return; }
+      const who = people.length === 1 ? (people[0].unnamed ? people[0].email : people[0].name) : `These ${fmtInt(people.length)} people`;
+      const view = TREE_VIEWS.find(([v]) => v === TREE.view)?.[1] || TREE.view;
+      box.innerHTML = none ? `<h3>No one matches</h3><p class="muted">Try fewer filters or another spelling.</p><button type="button" class="btn btn-sm btn-primary" data-empty="reset">Reset filters</button>`
+        : `<h3>Not in “${esc(view)}”</h3><p class="muted">${esc(who)} ${people.length === 1 ? "has" : "have"} ${esc(NOT_IN_VIEW[TREE.view] || "no place in this view")}. The table below still lists ${people.length === 1 ? "them" : "everyone"}.</p>
+          <button type="button" class="btn btn-sm btn-primary" data-empty="role">Show by role</button>`;
+      $("[data-empty]", box).addEventListener("click", (e) => {
+        if (e.currentTarget.dataset.empty === "reset") { resetAll(); return; }
+        TREE.view = "role"; TREE.roles = new Set(); TREE.expanded = new Set(["root"]); TREE.caps = new Map(); TREE.auto = true; drawFilters(); render();
+      });
     };
 
     const animateTo = (lay) => {
@@ -1954,8 +2206,8 @@
       { key: "email", label: "Email (only when no name)", val: (p) => (p.unnamed ? p.email : "") },
       { key: "roles", label: "Roles", val: (p) => p.roles.map(roleName).join(", ") },
       { key: "field", label: "Field of study", val: (p) => p.field || "" },
-      { key: "univ", label: "University", val: (p) => p.inst || "" },
-      { key: "tuniv", label: "Target university", val: (p) => p.tuniv || "" },
+      { key: "univ", label: "University", val: (p) => p.inst || "", html: (p) => uniCell(p.inst) },
+      { key: "tuniv", label: "Target university", val: (p) => p.tuniv || "", html: (p) => uniCell(p.tuniv) },
       { key: "position", label: "Management position", val: (p) => p.mpos || "" },
       { key: "division", label: "Division", val: (p) => p.mdiv || "" },
       { key: "level", label: "Level", val: (p) => p.mlevel || "" },
@@ -1963,9 +2215,9 @@
       { key: "city", label: "City", val: (p) => p.city || "" },
       { key: "province", label: "Province", val: (p) => p.province || "" },
       { key: "region", label: "Region", val: (p) => p.region || "" },
-      { key: "country", label: "Country", val: (p) => p.country || "" },
-      { key: "study", label: "Studied in", val: (p) => p.study || "" },
-      { key: "target", label: "Wants to study in", val: (p) => p.target || "" },
+      { key: "country", label: "Country", val: (p) => p.country || "", html: (p) => withFlag(p.country) },
+      { key: "study", label: "Studied in", val: (p) => p.study || "", html: (p) => withFlag(p.study) },
+      { key: "target", label: "Wants to study in", val: (p) => p.target || "", html: (p) => withFlag(p.target) },
       { key: "fy", label: "First year", val: (p) => p.fy || "", num: true },
       { key: "ly", label: "Last year", val: (p) => p.ly || "", num: true },
       { key: "yrs", label: "Years with IM", val: (p) => p.yrs || 0, num: true },
@@ -1975,9 +2227,10 @@
       { key: "mh", label: "Mentors", val: (p) => p.mh || 0, num: true },
       { key: "li", label: "LinkedIn", val: (p) => p.li || "" },
       { key: "prof", label: "Profile", val: (p) => p.prof || "" },
+      { key: "sources", label: "Source sheets", val: (p) => p.srcs.map((i) => dir.sourceTitle(i)).join("; ") },
     ];
     // Columns shown on screen (all of them go to the spreadsheet).
-    const PEOPLE_SHOWN = ["name", "roles", "field", "univ", "position", "city", "yrs", "ev", "mm"];
+    const PEOPLE_SHOWN = ["name", "roles", "field", "univ", "study", "target", "position", "city", "yrs", "ev", "mm"];
     const tableTabs = (lay) => {
       const tabs = [{ id: "people", label: "People affected", count: treeFilter(dir).length }];
       const byDepth = new Map();
@@ -1999,7 +2252,7 @@
     const tableData = (tab) => {
       if (tab.id === "people") {
         const rows = treeFilter(dir).map((p) => ({ p }));
-        return { cols: PEOPLE_COLS.map((c) => ({ ...c, get: (r) => c.val(r.p),
+        return { cols: PEOPLE_COLS.map((c) => ({ ...c, get: (r) => c.val(r.p), cell: c.html ? (r) => c.html(r.p) : null,
           // People with no name sort after everyone else, by email.
           sortVal: c.key === "name" ? (r) => (r.p.unnamed ? `\uffff${r.p.email}` : r.p.name) : null })), shown: PEOPLE_SHOWN, rows, kind: "people" };
       }
@@ -2012,8 +2265,21 @@
       return { cols, shown: cols.map((c) => c.key), rows, kind: "groups" };
     };
     const toCells = (data) => [data.cols.map((c) => c.label), ...data.rows.map((r) => data.cols.map((c) => c.get(r)))];
-    const asCsv = (cells) => cells.map((row) => row.map((v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\r\n");
-    const asTsv = (cells) => cells.map((row) => row.map((v) => String(v ?? "").replace(/[\t\n\r]+/g, " ")).join("\t")).join("\n");
+    const asCsv = (cells) => cells.map((row) => row.map((v) => { const s = plainCell(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\r\n");
+    const asTsv = (cells) => cells.map((row) => row.map((v) => plainCell(v).replace(/[\t\n\r]+/g, " ")).join("\t")).join("\n");
+    // The "About" sheet of the workbook: what was exported, from which view and filters, and how to handle it.
+    const aboutRows = (tab, data) => {
+      const view = TREE_VIEWS.find(([v]) => v === TREE.view)?.[1] || TREE.view, filters = activeList();
+      return [["Indonesia Mengglobal · IM Data Platform", data.kind === "people" ? "People gold export" : `Tree level export: ${tab.label}`],
+        ["Exported", `${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} (${Intl.DateTimeFormat().resolvedOptions().timeZone || "local time"})`],
+        ["Data built", D.people?.generated_at ? when(D.people.generated_at) : "–"],
+        ["Environment", D.people?.workflow?.environment_label || D.people?.workflow?.environment || "–"],
+        ["Tree view", view], ["Table", tab.label], ["Rows", fmtInt(data.rows.length)], ["Columns", String(data.cols.length)],
+        ["Search and filters", filters.length ? filters.join(" · ") : "None: everyone in people gold"],
+        ["Person key", "One row per person: records are merged by normalized email (Gmail dots and +tags removed)."],
+        ["Email column", "Filled only for people with no name in any source; everyone else is identified by name."],
+        ["Handling", "Contains names of real people. Keep it inside Indonesia Mengglobal and delete copies you no longer need."]];
+    };
     const exportName = (tab) => `im-people-${TREE.view}-${tab.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${new Date().toISOString().slice(0, 10)}`;
 
     const drawTable = (lay) => {
@@ -2035,14 +2301,17 @@
           ${t.id === "people" ? icon("people", 12) : `<span class="tt-lvl">${t.depth}</span>`} ${esc(t.label)} <span class="tt-n">${fmtInt(t.count)}</span></button>`).join("")}</div>
         <div class="tt-head"><span class="muted small">${data.kind === "people" ? `People gold for everyone in the current view, filters and search${data.cols.length > shownCols.length ? ` · ${shownCols.length} of ${data.cols.length} columns on screen, all ${data.cols.length} in the spreadsheet` : ""}. Click a name to open the person.`
             : `Level ${tab.depth} of the tree: every ${esc(tab.label.toLowerCase())} shown. Click a row to open it.`}</span>
-          <span class="tt-export"><button type="button" class="btn btn-sm btn-primary" data-export="sheets">${icon("sheet", 12)} Open in Google Sheets</button>
-            <button type="button" class="btn btn-sm" data-export="csv">Download CSV</button><button type="button" class="btn btn-sm" data-export="copy">Copy</button></span></div>
-        <div class="tt-msg small" aria-live="polite"></div>
+          <span class="tt-export"><button type="button" class="btn btn-sm btn-primary" data-export="xlsx" title="Excel workbook with the IM logo: opens in Excel, Google Sheets and Numbers">${icon("ingest", 12)} Download spreadsheet (.xlsx)</button>
+            <button type="button" class="btn btn-sm" data-export="sheets" title="Copies the table and opens a new Google Sheet to paste into">${icon("sheet", 12)} Open in Google Sheets</button>
+            <button type="button" class="btn btn-sm" data-export="csv">CSV</button><button type="button" class="btn btn-sm" data-export="copy">Copy</button></span></div>
+        <div class="tt-msg small" role="status" aria-live="polite" hidden></div>
         <div class="table-wrap"><table class="tree-tbl"><thead><tr>${shownCols.map((c) => `<th class="${c.num ? "num" : ""}"><button type="button" class="th-sort" data-sort="${c.key}">${esc(c.label)}${arrow(c.key)}</button></th>`).join("")}</tr></thead><tbody>
         ${slice.map((r) => r.p
           ? `<tr data-person="${r.p.i}" tabindex="0"><td><span class="ini sm" style="background:var(${r.p.unnamed ? "--c9" : roleColor(r.p.roles[0])})">${esc(initials(r.p.name))}</span> <span class="${r.p.unnamed ? "mono small" : ""}">${esc(r.p.unnamed ? r.p.email : r.p.name)}</span></td>
-              ${shownCols.slice(1).map((c) => `<td class="${c.num ? "num" : "small"}">${c.num ? fmtInt(c.get(r)) : esc(c.get(r) || "–")}</td>`).join("")}</tr>`
-          : `<tr data-key="${esc(r.it.n.key)}" tabindex="0"><td><span class="tt-dot" style="background:var(${r.it.n.color})"></span> ${esc(r.it.n.label)}</td><td class="small muted">${esc(r.path.join(" › ") || "–")}</td><td class="num">${fmtInt(r.it.n.people.size)}</td></tr>`).join("")
+              ${shownCols.slice(1).map((c) => `<td class="${c.num ? "num" : "small"}">${c.num ? fmtInt(c.get(r)) : (c.cell ? c.cell(r) : esc(c.get(r))) || "–"}</td>`).join("")}</tr>`
+          : `<tr data-key="${esc(r.it.n.key)}" tabindex="0"><td>${r.it.n.kind === "country" && flagSrc(r.it.n.label) ? withFlag(r.it.n.label)
+              : r.it.n.kind === "university" && !/not stated$/i.test(r.it.n.label) ? uniCell(r.it.n.label)
+              : `<span class="tt-dot" style="background:var(${r.it.n.color})"></span> ${esc(r.it.n.label)}`}</td><td class="small muted">${esc(r.path.join(" › ") || "–")}</td><td class="num">${fmtInt(r.it.n.people.size)}</td></tr>`).join("")
           || `<tr><td colspan="${shownCols.length}" class="empty">No one in the current view.</td></tr>`}
         </tbody></table></div>
         ${pages > 1 ? `<div class="tt-pager"><button type="button" class="btn btn-sm" data-page="-1" ${TREE.tpage <= 1 ? "disabled" : ""}>Previous</button>
@@ -2056,7 +2325,7 @@
       }));
       $$("[data-page]", box).forEach((b) => b.addEventListener("click", () => { TREE.tpage += +b.dataset.page; drawTable(lay); }));
       $$("tr[data-person]", box).forEach((tr) => {
-        const open = () => reveal(+tr.dataset.person);
+        const open = () => reveal(+tr.dataset.person, false);
         tr.addEventListener("click", open);
         tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
       });
@@ -2065,27 +2334,46 @@
         tr.addEventListener("click", open);
         tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
       });
-      // Spreadsheet: every row and every column of the active tab (sorted as on screen).
+      // Spreadsheet: every row and every column of the active tab (sorted as on screen). The workbook is built here in
+      // the browser, so it cannot be blocked by a pop-up or clipboard rule; each other way falls back to it.
       const msg = $(".tt-msg", box);
+      const say = (html, tone = "") => { msg.hidden = false; msg.className = `tt-msg small ${tone}`; msg.innerHTML = html; };
+      const n = () => fmtInt(data.rows.length);
+      const downloadXlsx = async (why = "") => {
+        const blob = await buildXlsx({ title: data.kind === "people" ? "Indonesia Mengglobal · People gold" : `Indonesia Mengglobal · ${tab.label}`,
+          subtitle: [`Tree view: ${TREE_VIEWS.find(([v]) => v === TREE.view)?.[1] || TREE.view}`, activeList().join(" · ") || "everyone", `exported ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`].join("  ·  "),
+          cells: toCells(data), about: aboutRows(tab, data), sheet: data.kind === "people" ? "People" : tab.label });
+        saveBlob(blob, `${exportName(tab)}.xlsx`);
+        say(`${why}<b>${esc(exportName(tab))}.xlsx</b> downloaded: ${n()} rows, ${data.cols.length} columns, with the IM logo. Open it in Excel or Numbers, or in Google Sheets with <b>File → Import → Upload</b>.`, "ok");
+      };
+      const downloadCsv = (why = "") => {
+        saveBlob(new Blob(["\ufeff" + asCsv(toCells(data))], { type: "text/csv;charset=utf-8" }), `${exportName(tab)}.csv`);
+        say(`${why}<b>${esc(exportName(tab))}.csv</b> downloaded: ${n()} rows. It opens in any spreadsheet.`, "ok");
+      };
       $$("[data-export]", box).forEach((b) => b.addEventListener("click", async () => {
-        const cells = toCells(data), how = b.dataset.export;
-        if (how === "csv") {
-          const blob = new Blob(["﻿" + asCsv(cells)], { type: "text/csv;charset=utf-8" });
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob); a.download = `${exportName(tab)}.csv`;
-          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-          msg.textContent = `Downloaded ${fmtInt(cells.length - 1)} rows. It opens in Excel, Numbers or Google Sheets (File → Import).`;
+        const how = b.dataset.export;
+        if (!data.rows.length) { say("Nothing to export: no rows in this table.", "warn"); return; }
+        if (how === "sheets" || how === "copy") {
+          // Copy and open inside the click, so neither the clipboard nor the new tab is blocked.
+          const tsv = asTsv(toCells(data));
+          let copied = copyNow(tsv);
+          if (how === "sheets") window.open("https://sheets.new", "_blank", "noopener");
+          if (!copied) { try { await navigator.clipboard.writeText(tsv); copied = true; } catch { /* blocked: fall back to a file */ } }
+          if (how === "copy") { if (copied) say(`Copied ${n()} rows. Paste into any spreadsheet.`, "ok"); else await downloadXlsx("The browser blocked copying, so the file was saved instead. "); return; }
+          if (copied) say(`A new Google Sheet is opening. Click cell <b>A1</b> and paste (<b>Ctrl+V</b> / <b>⌘V</b>): ${n()} rows, ${data.cols.length} columns are on your clipboard. Pop-up blocked? Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> yourself. For the version with the IM logo, use Download spreadsheet.`, "ok");
+          else await downloadXlsx("The browser blocked copying, so the file was saved instead. In the new Google Sheet: File → Import → Upload. ");
           return;
         }
-        let copied = false;
-        try { await navigator.clipboard.writeText(asTsv(cells)); copied = true; } catch { /* clipboard blocked */ }
-        if (how === "sheets") {
-          window.open("https://sheets.new", "_blank", "noopener");
-          msg.textContent = copied ? `A new Google Sheet is opening. Click cell A1 and paste (Ctrl+V / ⌘V): ${fmtInt(cells.length - 1)} rows, ${cells[0].length} columns.`
-            : "A new Google Sheet is opening, but the browser blocked the clipboard: use Download CSV and File → Import instead.";
-        } else {
-          msg.textContent = copied ? `Copied ${fmtInt(cells.length - 1)} rows. Paste into any spreadsheet.` : "The browser blocked the clipboard: use Download CSV.";
-        }
+        b.disabled = true;
+        const label = b.innerHTML;
+        b.textContent = "Preparing…";
+        try {
+          if (how === "csv") downloadCsv(); else await downloadXlsx();
+        } catch (error) {
+          // Last resort: the plainest format there is.
+          try { downloadCsv("The workbook could not be built in this browser, so a CSV was saved instead. "); }
+          catch { say(`Could not save a file in this browser (${esc(error?.message || "unknown reason")}). Use Copy and paste into a spreadsheet.`, "warn"); }
+        } finally { b.disabled = false; b.innerHTML = label; }
       }));
     };
 
@@ -2109,11 +2397,17 @@
     gN.addEventListener("click", (e) => { const g = e.target.closest(".tn"); if (g) toggle(g); });
     gN.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".tn")) { e.preventDefault(); toggle(e.target.closest(".tn")); } });
 
-    // Open the path to one person in the current view and select them.
-    const reveal = (pi) => {
+    // Show one person. From the suggestions, a link in the person panel or the top search (`only`), the tree and the
+    // table narrow to that person alone. From a table row, the current search and filters stay and the path opens.
+    const reveal = (pi, only = true) => {
       const p = dir.people[pi];
-      TREE.q = ""; const q = $("#tf-q"); if (q) q.value = "";
-      if (!treeFilter(dir).some((x) => x.i === pi)) Object.assign(TREE, { roles: new Set(), regions: new Set(), province: "", lives: "any", country: "", minEvents: 0, mentored: false, yearFrom: "", yearTo: "", origin: "", minYears: 0, linked: false, dupOnly: false, mdiv: "", mpos: "", mlevel: "", field: "", univ: "" });
+      if (!p) return;
+      if (only || !treeFilter(dir).some((x) => x.i === pi)) {
+        TREE.focus = pi; TREE.q = p.unnamed ? p.email : p.name;
+        TREE.expanded = new Set(["root"]); TREE.caps = new Map();
+      }
+      // A view or role choice that has no place for this person gives way to "By role".
+      if (TREE.roles.size && !p.roles.some((r) => TREE.roles.has(r))) TREE.roles = new Set();
       if (TREE.view === "mgmt" && !(p.mpos || p.mdiv || p.applied)) TREE.view = "role";
       if (TREE.view === "dups" && !dir.dups.has(pi)) TREE.view = "role";
       if (TREE.view === "mentor" && !dir.mentees.has(pi) && !dir.mentors.has(pi)) TREE.view = "role";
@@ -2123,7 +2417,8 @@
       const find = (n, trail) => { if (n.person === pi) { path.push(...trail); return true; } for (const c of sortChildren(n)) if (c.people.has(pi) && find(c, [...trail, n])) return true; return false; };
       find(root, []);
       path.forEach((n) => { TREE.expanded.add(n.key); const people = [...n.children.values()].filter((c) => c.kind === "person").sort((a, b) => a.label.localeCompare(b.label)); const at = people.findIndex((c) => c.person === pi); if (at >= (TREE.caps.get(n.key) || CAP)) TREE.caps.set(n.key, at + 10); });
-      TREE.auto = false;
+      TREE.auto = TREE.focus != null;   // one person: open every branch they are on
+      TREE.tpage = 1;
       drawFilters();
       render();
       showPerson(pi);
@@ -2136,7 +2431,7 @@
       const link = (i, extra = "") => `<button type="button" class="linkish" data-person="${i}">${esc(dir.people[i].name)}</button>${extra}`;
       const mentees = dir.mentees.get(pi) || [], mentors = dir.mentors.get(pi) || [], evs = dir.eventsOf.get(pi) || [];
       box.innerHTML = `<header><span class="ini lg" style="background:var(${p.unnamed ? "--c9" : roleColor(p.roles[0])})">${esc(initials(p.name))}</span>
-          <div><h3 class="${p.unnamed ? "td-email" : ""}">${esc(p.unnamed ? p.email : p.name)}</h3><div class="muted small">${p.unnamed ? "No name in any source · " : ""}${esc([p.city, p.province, p.region].filter(Boolean).join(", ") || (p.country && p.country !== "Indonesia" ? `Lives in ${p.country}` : "Location not stated"))}</div></div>
+          <div><h3 class="${p.unnamed ? "td-email" : ""}">${esc(p.unnamed ? p.email : p.name)}</h3><div class="muted small">${p.unnamed ? "No name in any source · " : ""}${p.country ? flagImg(p.country, 15) : ""}${esc([p.city, p.province, p.region].filter(Boolean).join(", ") || (p.country && p.country !== "Indonesia" ? `Lives in ${p.country}` : "Location not stated"))}</div></div>
           <button type="button" class="icon-btn" id="td-close" aria-label="Close">✕</button></header>
         ${p.unnamed ? `<div class="td-dups"><div class="tf-h">No name in any source</div><p class="small">${dir.unnamedWhy.get(pi)?.cause === "left_blank" ? "The name was left blank in every form this person filled in." : "Every sheet this person appears in has no name column."}</p>
           <p class="muted small">From: ${esc((dir.unnamedWhy.get(pi)?.srcs || []).join(", ") || "–")}</p></div>` : ""}
@@ -2153,8 +2448,10 @@
         <dl class="kv">
           <dt>Years with IM</dt><dd>${p.yrs ? `${p.yrs} year${p.yrs > 1 ? "s" : ""}` : "–"}${p.fy ? ` <span class="muted small">(${p.fy}${p.ly && p.ly !== p.fy ? `–${p.ly}` : ""})</span>` : ""}</dd>
           <dt>Born in</dt><dd>${esc([p.bcity, p.bprov].filter(Boolean).join(", ") || (p.origin && p.origin !== "Indonesia" ? p.origin : "–"))}</dd>
-          ${p.study ? `<dt>Studied in</dt><dd>${esc(p.study)}</dd>` : ""}${p.target ? `<dt>Wants to study in</dt><dd>${esc(p.target)}</dd>` : ""}
-          ${p.inst ? `<dt>Institution</dt><dd>${esc(p.inst)}</dd>` : ""}
+          ${p.study ? `<dt>Studied in</dt><dd>${withFlag(p.study)}</dd>` : ""}${p.target ? `<dt>Wants to study in</dt><dd>${withFlag(p.target)}</dd>` : ""}
+          ${p.inst ? `<dt>Institution</dt><dd>${uniCell(p.inst)}</dd>` : ""}${p.tuniv ? `<dt>Target university</dt><dd>${uniCell(p.tuniv)}</dd>` : ""}
+          ${p.field ? `<dt>Field of study</dt><dd>${esc(p.field)}</dd>` : ""}
+          ${p.srcs.length ? `<dt>In ${p.srcs.length} source${p.srcs.length > 1 ? "s" : ""}</dt><dd class="small">${p.srcs.map((i) => esc(dir.sourceTitle(i))).join("<br>")}</dd>` : ""}
           <dt>Events</dt><dd>${fmtInt(p.ev || 0)} attended${p.sp ? ` · spoke at ${fmtInt(p.sp)}` : ""}</dd>
           ${mentees.length ? `<dt>Mentored</dt><dd>${mentees.map((m) => link(m.i, ` <span class="muted small">${m.prog === "PHD" ? "PhD" : "Master"} ${m.year ?? ""}</span>`)).join("<br>")}</dd>` : ""}
           ${mentors.length ? `<dt>Mentor${mentors.length > 1 ? "s" : ""}</dt><dd>${mentors.map((m) => link(m.i, ` <span class="muted small">${m.prog === "PHD" ? "PhD" : "Master"} ${m.year ?? ""}</span>`)).join("<br>")}</dd>` : ""}
@@ -2173,65 +2470,235 @@
       g?.querySelector(".tn-box")?.classList.add("sel");
     };
 
+    TREE.redraw = () => { fitCache.clear(); render(); if (TREE.selected != null && !$("#tree-detail").hidden) showPerson(TREE.selected); };
+    const hp = hashParams();
+    if (hp.get("source") && dir.sourceIndex.has(hp.get("source"))) {
+      Object.assign(TREE, TREE_FILTER_DEFAULTS(), { src: hp.get("source"), srcOnly: hp.get("only") === "1", view: "role" });
+      TREE.expanded = new Set(["root"]); TREE.auto = true; TREE.tpage = 1;
+    }
     drawFilters();
     render();
-    const want = hashParams().get("person");
+    const want = hp.get("person");
     if (want != null && dir.people[+want]) setTimeout(() => reveal(+want), 50);
   }
 
-  // ---------- archive / restore a people source ----------
-  // Runs .github/workflows/people-sources.yml, which commits config/people_sources_state.yml (who, when, why) and
-  // rebuilds people gold. With a GitHub token in this tab it starts directly; otherwise GitHub opens with the key copied.
-  function sourceManager(key, title, archived) {
-    const token = store.get("im_gh_token");
-    return `<div class="src-mgr" data-src="${esc(key)}" data-title="${esc(title)}">
-      <div class="tf-h">${archived ? "Archived source" : "Manage source"}</div>
-      ${archived ? `<p class="small">Archived ${esc(archived.at ? when(archived.at) : "")} by <b>${esc(archived.by || "?")}</b>: ${esc(archived.reason || "")}</p>
-        <p class="muted small">Not read, so it is left out of people gold, the tree, every count and the lineage. Restoring reads it again on the next run.</p>
-        <button type="button" class="btn btn-sm btn-primary" data-src-act="restore">Restore source</button>`
-      : `<p class="muted small">Archiving stops reading this source: people gold, the tree, every count and the lineage are rebuilt without it. It can be restored at any time.</p>
-        <label class="tf-field"><span>Reason (kept in the history)</span><input type="text" class="src-reason" maxlength="200" placeholder="e.g. replaced by the 2025 consolidated sheet"></label>
-        <button type="button" class="btn btn-sm src-archive" data-src-act="archive">Archive source</button>`}
-      <p class="muted small src-how">${token ? "Starts the change in GitHub Actions with your token." : `No GitHub token in this tab: GitHub opens with the key copied. <button type="button" class="linkish" data-src-token>Add a token</button> to do it in one click.`}</p>
-      <div class="src-token" hidden><input type="password" class="src-token-in" placeholder="github_pat_… (Actions: Read and write, this repository)" autocomplete="off"><button type="button" class="btn btn-sm" data-src-token-save>Save</button></div>
-      <div class="src-status small" aria-live="polite"></div></div>`;
+  // ---------- add / remove a people source, with the impact first ----------
+  // Nothing changes until the person has seen what it does to people gold. The numbers come from the last people
+  // run (pipeline/people_impact.py); the change itself runs .github/workflows/people-sources.yml, which commits
+  // config/people_sources_state.yml (who, when, why) and rebuilds people gold.
+  const peopleSourceList = () => [...(D.people?.sources || []), ...(D.people?.gold?.mentorship?.sources || []).map((s) => ({ ...s, label: `${s.program}_PAIRING`, pairing: true }))];
+  const roleChips = (counts) => Object.entries(counts || {}).sort((a, b) => b[1] - a[1])
+    .map(([r, n]) => `<span class="rchip" style="--rc:var(${roleColor(r)})">${fmtInt(n)} ${esc(roleName(r))}</span>`).join("");
+  const impactTile = (tone, value, label, note = "") => `<div class="impact ${tone}"><b>${value}</b><span>${label}</span>${note ? `<small>${note}</small>` : ""}</div>`;
+  const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtInt(Math.abs(n))}`;
+
+  // One line for a table cell: what removing the source would do.
+  function impactBrief(s) {
+    const i = s.impact;
+    if (s.status === "archived") {
+      const l = s.last_read?.impact;
+      return l ? `<span class="muted">Restoring: about ${s.pairing ? `${signed(l.pairs_lost || 0)} pairs` : `${signed(l.people_removed || 0)} people`}</span>` : `<span class="muted">–</span>`;
+    }
+    if (!i) return `<span class="muted">–</span>`;
+    if (s.pairing) return i.pairs_lost ? `<span class="imp-warn">${signed(-i.pairs_lost)} pairs</span>` : `<span class="muted">no change</span>`;
+    return [i.people_removed ? `<span class="imp-bad">${signed(-i.people_removed)} people</span>` : `<span class="muted">no one leaves</span>`,
+      i.people_losing_role ? `<span class="imp-warn">${fmtInt(i.people_losing_role)} lose a role</span>` : ""].filter(Boolean).join(" · ");
   }
-  function wireSourceManager(root) {
-    $$(".src-mgr", root).forEach((box) => {
-      const key = box.dataset.src, status = $(".src-status", box);
-      $$("[data-src-act]", box).forEach((b) => b.addEventListener("click", async () => {
-        const action = b.dataset.srcAct, reason = $(".src-reason", box)?.value.trim() || "";
-        if (action === "archive" && !confirm(`Archive “${box.dataset.title}”?\n\nIt will not be read on the next run, and people gold, the tree, counts and lineage are rebuilt without it. You can restore it later.`)) return;
-        b.disabled = true;
-        status.textContent = "Starting…";
-        status.textContent = await manageSource(action, key, reason);
-        b.disabled = false;
-      }));
-      $("[data-src-token]", box)?.addEventListener("click", () => ($(".src-token", box).hidden = false));
-      $("[data-src-token-save]", box)?.addEventListener("click", () => {
-        const v = $(".src-token-in", box).value.trim();
-        if (v) { store.set("im_gh_token", v); $(".src-how", box).textContent = "Token saved for this tab."; $(".src-token", box).hidden = true; }
-      });
+
+  function removeImpactHtml(s) {
+    const total = D.people.kpis.people, i = s.impact;
+    if (s.status !== "read") return `<div class="callout warn"><b>Not read in the last run</b> (${esc(s.error || s.status)}). It gives people gold nothing right now, so archiving it changes no numbers.</div>`;
+    if (!i) return `<div class="callout">The impact numbers arrive with the next people run.</div>`;
+    if (s.pairing) return `<div class="impact-grid">${impactTile(i.pairs_lost ? "warn" : "", signed(-i.pairs_lost), "mentor–mentee pairs", "no longer linked")}
+        ${impactTile("", fmtInt(i.mentors_unpaired), "mentors left with no mentee", "they stay in people gold")}${impactTile("", fmtInt(i.mentees_unpaired), "mentees left with no mentor", "they stay in people gold")}</div>
+      <p class="impact-line">People gold stays at <b>${fmtInt(total)}</b> people: a pairing sheet only links people.</p>`;
+    return `<div class="impact-grid">${impactTile(i.people_removed ? "bad" : "", signed(-i.people_removed), "people leave people gold", i.people_removed ? "they are in no other source" : "everyone here is also in another source")}
+        ${impactTile(i.people_losing_role ? "warn" : "", fmtInt(i.people_losing_role), "people stay but lose a role", `of ${fmtInt(i.people_kept)} who are also in another source`)}
+        ${impactTile("", fmtInt(i.records), "records no longer read", `${fmtInt(s.rows)} rows in the sheet`)}</div>
+      <p class="impact-line">People gold: <b>${fmtInt(total)}</b> → <b>${fmtInt(total - i.people_removed)}</b> people</p>
+      ${i.people_removed ? `<div class="impact-sub"><span class="muted small">Leaving, by role</span>${roleChips(i.removed_by_role)}</div>` : ""}
+      ${i.people_losing_role ? `<div class="impact-sub"><span class="muted small">Roles lost by people who stay</span>${roleChips(i.roles_lost)}</div>` : ""}
+      ${i.pairs_lost || i.events_removed ? `<p class="small">Also: ${[i.pairs_lost && `${fmtInt(i.pairs_lost)} mentor–mentee pair${i.pairs_lost > 1 ? "s" : ""} can no longer be linked`,
+        i.events_removed && `${fmtInt(i.events_removed)} event${i.events_removed > 1 ? "s" : ""} disappear${i.events_removed > 1 ? "" : "s"} (${fmtInt(i.attendance)} attendance records)`].filter(Boolean).join(" · ")}.</p>` : ""}
+      ${D.people_directory?.source_keys?.includes(s.key) ? `<p class="small">${i.people_removed ? `<a href="#/people/tree?source=${encodeURIComponent(s.key)}&only=1" data-close>See the ${fmtInt(i.people_removed)} people who would leave</a> · ` : ""}<a href="#/people/tree?source=${encodeURIComponent(s.key)}" data-close>See everyone in this source</a></p>` : ""}`;
+  }
+
+  function restoreImpactHtml(s) {
+    const total = D.people.kpis.people, l = s.last_read, i = l?.impact;
+    if (!l) return `<div class="callout">No numbers from an earlier run for this source. Restoring reads it on the next run; the impact shows here afterwards.</div>`;
+    const basis = `<p class="muted small">From the last run that read it (${esc(when(l.at))}, ${fmtInt(l.rows)} rows). The sheet may have changed since; the next run gives the exact numbers.</p>`;
+    if (!i) return `<div class="callout">Last read ${esc(when(l.at))}: <b>${fmtInt(l.rows)}</b> rows. That run did not record how many people were only in this source.</div>`;
+    if (s.pairing) return `<div class="impact-grid">${impactTile("good", signed(i.pairs_lost), "mentor–mentee pairs", "linked again")}
+        ${impactTile("", fmtInt(i.mentors_unpaired), "mentors get a mentee back")}${impactTile("", fmtInt(i.mentees_unpaired), "mentees get a mentor back")}</div>${basis}`;
+    return `<div class="impact-grid">${impactTile(i.people_removed ? "good" : "", signed(i.people_removed), "people come back", i.people_removed ? "they are in no other source" : "everyone in it is already in people gold")}
+        ${impactTile("", fmtInt(i.people_losing_role), "people get a role back", `of ${fmtInt(i.people_kept)} already in people gold`)}
+        ${impactTile("", fmtInt(i.records), "records read again")}</div>
+      <p class="impact-line">People gold: <b>${fmtInt(total)}</b> → about <b>${fmtInt(total + i.people_removed)}</b> people</p>
+      ${i.people_removed ? `<div class="impact-sub"><span class="muted small">Coming back, by role</span>${roleChips(i.removed_by_role)}</div>` : ""}${basis}`;
+  }
+
+  const EXCLUDED_WHY = { missing_email: "no email", invalid_email: "email is not a valid address", dummy_email: "test or dummy email", dummy_name: "test or dummy name" };
+  function candidateImpactHtml(c) {
+    const total = D.people.kpis.people, i = c.impact;
+    if (c.status !== "read" || !i) return `<div class="callout danger"><b>The sheet could not be read.</b> ${esc(c.error || "")}<br><span class="small">Share it with the pipeline's service account${D.people.workflow?.service_account ? ` (<code>${esc(D.people.workflow.service_account)}</code>)` : ""} as <b>Viewer</b> and check the tab name “${esc(c.tab)}”. The next people run tries again.</span></div>`;
+    const why = Object.entries(i.excluded_why || {}).map(([k, n]) => `${fmtInt(n)} ${EXCLUDED_WHY[k] || k}`).join(", ");
+    return `${i.has_email_column ? "" : `<div class="callout danger"><b>No email column found.</b> People are identified by email, so no one in this sheet can be added. Name the column <code>email</code> (or ask the data team to map its header in <code>config/people.yml</code>).</div>`}
+      <div class="impact-grid">${impactTile(i.people_added ? "good" : "", signed(i.people_added), "new people join people gold", "not in any source yet")}
+        ${impactTile("", fmtInt(i.people_known), "already in people gold", i.people_gaining_role ? `${fmtInt(i.people_gaining_role)} of them gain a role` : "no new role for them")}
+        ${impactTile(i.excluded ? "warn" : "", `${fmtInt(i.usable)} / ${fmtInt(i.records)}`, "rows usable", i.excluded ? `${fmtInt(i.excluded)} left out${why ? `: ${esc(why)}` : ""}` : "none left out")}</div>
+      <p class="impact-line">People gold: <b>${fmtInt(total)}</b> → <b>${fmtInt(total + i.people_added)}</b> people</p>
+      ${i.people_added ? `<div class="impact-sub"><span class="muted small">New people, by role</span>${roleChips(i.added_by_role)}</div>` : ""}
+      ${i.people_gaining_role ? `<div class="impact-sub"><span class="muted small">Roles gained by people already known</span>${roleChips(i.roles_gained)}</div>` : ""}
+      ${i.dummy_likely ? `<p class="small imp-warn">${fmtInt(i.dummy_likely)} row${i.dummy_likely > 1 ? "s look" : " looks"} like dummy data (80% or more) and will show in Anomalies.</p>` : ""}
+      <p class="small"><span class="muted">Columns read:</span> ${Object.entries(i.columns_used || {}).map(([k, v]) => `<span class="nowrap"><code>${esc(k)}</code> ← ${esc(v)}</span>`).join(", ") || "none"}
+        ${(i.columns_unused || []).length ? `<br><span class="muted">Not read (${i.columns_unused.length}${i.columns_unused.length >= 40 ? "+" : ""}):</span> ${i.columns_unused.slice(0, 12).map(esc).join(", ")}${i.columns_unused.length > 12 ? "…" : ""}` : ""}</p>`;
+  }
+
+  function openModal(html, wide = true) {
+    const m = $("#modal");
+    m.innerHTML = `<div class="modal ${wide ? "modal-lg" : ""}" role="dialog" aria-modal="true" aria-labelledby="md-title">${html}</div>`;
+    m.hidden = false;
+    const close = () => { m.hidden = true; m.innerHTML = ""; };
+    $$("[data-close]", m).forEach((b) => b.addEventListener("click", close));
+    m.onclick = (e) => { if (e.target === m) close(); };
+    return { m, close };
+  }
+  const tokenHtml = () => `<div class="src-how muted small">${store.get("im_gh_token") ? "The change starts in GitHub Actions with your token."
+      : `No GitHub token in this tab: GitHub opens and you start it there. <button type="button" class="linkish" data-src-token>Add a token</button> to do it in one click.`}</div>
+    <div class="src-token" hidden><input type="password" class="src-token-in" placeholder="github_pat_… (Actions: Read and write, this repository)" autocomplete="off"><button type="button" class="btn btn-sm" data-src-token-save>Save</button></div>`;
+  const wireToken = (root) => {
+    $("[data-src-token]", root)?.addEventListener("click", () => ($(".src-token", root).hidden = false));
+    $("[data-src-token-save]", root)?.addEventListener("click", () => {
+      const v = $(".src-token-in", root).value.trim();
+      if (v) { store.set("im_gh_token", v); $(".src-how", root).textContent = "Token saved for this tab. The change starts in GitHub Actions."; $(".src-token", root).hidden = true; }
+    });
+  };
+  // One dialog for every change: the impact, what is asked, one clearly named button, then the status.
+  function changeDialog({ title, sub, body, go, danger, action, inputs, validate }) {
+    const { m, close } = openModal(`<header><div><h2 id="md-title">${title}</h2>${sub ? `<div class="muted small">${sub}</div>` : ""}</div><button class="icon-btn" data-close aria-label="Close">✕</button></header>
+      <div class="body">${body}${tokenHtml()}<div class="md-status small" id="md-status" role="status" aria-live="polite"></div></div>
+      <footer><button class="btn" data-close>Cancel</button><button class="btn ${danger ? "btn-danger" : "btn-primary"}" id="md-go">${go}</button></footer>`);
+    wireToken(m);
+    const status = $("#md-status", m), btn = $("#md-go", m);
+    const clearWarning = () => { if (status.classList.contains("warn")) { status.className = "md-status small"; status.textContent = ""; } };
+    m.addEventListener("input", clearWarning); m.addEventListener("change", clearWarning);
+    btn.addEventListener("click", async () => {
+      const values = inputs ? inputs(m) : {};
+      const problem = validate ? validate(values) : "";
+      if (problem) { status.className = "md-status small warn"; status.textContent = problem; return; }
+      btn.disabled = true;                       // a second click must not start it twice
+      status.className = "md-status small"; status.textContent = "Starting…";
+      const res = await manageSource(action, values);
+      status.className = `md-status small ${res.ok ? "ok" : "warn"}`; status.textContent = res.text;
+      if (res.ok) { btn.remove(); $("footer [data-close]", m).textContent = "Close"; $$("input, select", m).forEach((el) => (el.disabled = true)); }
+      else btn.disabled = false;
+    });
+    return { m, close };
+  }
+
+  function sourceDialog(key) {
+    const s = peopleSourceList().find((x) => x.key === key);
+    if (!s) return;
+    const archived = s.status === "archived", i = s.impact;
+    const kind = s.pairing ? "Pairing sheet" : roleName(s.label);
+    changeDialog({
+      title: `${archived ? "Restore" : "Remove"} “${esc(s.title)}”`, sub: `${esc(kind)} · source key <code>${esc(s.key)}</code>${s.added ? " · added from the site" : ""}`,
+      body: archived ? `<p class="small">Archived ${esc(when(s.archived?.at))} by <b>${esc(s.archived?.by || "?")}</b>: ${esc(s.archived?.reason || "")}</p>
+          <div class="tf-h">If you restore it</div>${restoreImpactHtml(s)}`
+        : `<div class="tf-h">If you remove it</div>${removeImpactHtml(s)}
+          <p class="muted small">Removing archives the source: it is no longer read. Nothing is deleted in Google Sheets, and it can be restored at any time.</p>
+          <label class="field"><span>Reason (kept in the history)</span><input type="text" id="md-reason" maxlength="200" placeholder="e.g. replaced by the 2025 consolidated sheet"></label>`,
+      go: archived ? "Restore source" : `Archive source${!s.pairing && i?.people_removed ? ` · ${fmtInt(i.people_removed)} ${i.people_removed === 1 ? "person leaves" : "people leave"}` : ""}`,
+      danger: !archived, action: archived ? "restore" : "archive",
+      inputs: (m) => ({ source: key, reason: $("#md-reason", m)?.value.trim() || "" }),
+    });
+    if (!archived) $("#md-reason")?.focus();
+  }
+
+  function candidateDialog(key, action) {
+    const c = (D.people?.candidates || []).find((x) => x.key === key);
+    if (!c) return;
+    const connect = action === "connect", i = c.impact;
+    changeDialog({
+      title: `${connect ? "Connect" : "Discard"} “${esc(c.title)}”`, sub: `${esc(roleName(c.label))} · in preview since ${esc(when(c.added?.at))}`,
+      body: connect ? `<div class="tf-h">If you connect it</div>${candidateImpactHtml(c)}<p class="muted small">Connecting makes it a source like any other: read on every run, and removable later with its impact shown first.</p>`
+        : `<p>The sheet is forgotten and no longer read. Nothing changes in people gold: a sheet in preview was never part of it.</p>`,
+      go: connect ? `Connect source${i?.people_added ? ` · ${fmtInt(i.people_added)} ${i.people_added === 1 ? "person joins" : "people join"}` : ""}` : "Discard",
+      danger: !connect, action, inputs: () => ({ source: key }),
     });
   }
-  async function manageSource(action, key, reason) {
+
+  function addSourceDialog() {
+    const account = D.people?.workflow?.service_account;
+    changeDialog({
+      title: "Connect a spreadsheet", sub: "Step 1 of 2: read it and see the impact. Nothing is added to people gold yet.",
+      body: `<div class="steps"><span class="on"><b>1</b> Check the impact</span><span><b>2</b> Connect or discard</span></div>
+        <p class="small">First share the sheet with the pipeline's service account${account ? ` (<code>${esc(account)}</code>)` : ""} as <b>Viewer</b>. It needs an <b>email</b> column: people are identified by email.</p>
+        <label class="field"><span>Google Sheets link</span><input type="url" id="as-sheet" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off"></label>
+        <div class="field-row"><label class="field"><span>Tab name</span><input type="text" id="as-tab" maxlength="100" placeholder="Sheet1"></label>
+          <label class="field"><span>Each row is a</span><select id="as-label"><option value="" selected disabled>Choose…</option>${ROLE_GROUPS.map((g) => `<optgroup label="${esc(g.key)}">${g.roles.map((r) => `<option value="${r}">${esc(roleName(r))}</option>`).join("")}</optgroup>`).join("")}</select></label></div>
+        <div class="field-row"><label class="field"><span>Year or batch <i class="muted">(if the sheet has no year column)</i></span><input type="text" id="as-year" inputmode="numeric" maxlength="4" placeholder="e.g. 2026"></label>
+          <label class="field"><span>Name on the site <i class="muted">(optional)</i></span><input type="text" id="as-title" maxlength="120" placeholder="e.g. Master mentee 2026"></label></div>
+        <div class="field-row" id="as-event" hidden><label class="field"><span>Column that holds the event name</span><input type="text" id="as-eventcol" maxlength="100" placeholder="event_name"></label></div>
+        <details class="small"><summary>The column names are not in the first row</summary>
+          <label class="field"><span>Row that holds the column names</span><input type="text" id="as-header" inputmode="numeric" maxlength="2" placeholder="1"></label></details>`,
+      go: "Check the impact", action: "preview",
+      inputs: (m) => ({ sheet: $("#as-sheet", m).value.trim(), tab: $("#as-tab", m).value.trim(), label: $("#as-label", m).value, year: $("#as-year", m).value.trim(),
+        title: $("#as-title", m).value.trim(), header_row: $("#as-header", m).value.trim(), event_column: $("#as-eventcol", m).value.trim() }),
+      validate: (v) => (!/(\/d\/[A-Za-z0-9_-]{20,}|^[A-Za-z0-9_-]{20,}$)/.test(v.sheet) ? "Paste the Google Sheets link (it contains /d/ followed by the sheet's ID)."
+        : !v.tab ? "Give the tab name, exactly as it shows at the bottom of the sheet."
+        : !v.label ? "Choose what each row is (for example a Master mentee): it becomes the person's role."
+        : v.year && !/^\d{4}$/.test(v.year) ? "The year is four digits, or leave it empty."
+        : v.label.startsWith("EVENT_") && !v.event_column ? "An event sheet needs the column that holds the event name."
+        : v.header_row && !/^\d{1,2}$/.test(v.header_row) ? "The header row is a row number." : ""),
+    });
+    const sync = () => ($("#as-event").hidden = !$("#as-label").value.startsWith("EVENT_"));
+    $("#as-label").addEventListener("change", sync); sync();
+    $("#as-sheet").focus();
+  }
+
+  // Compact block for the lineage panel: the impact in one line and the button that opens the dialog.
+  function sourceManager(key) {
+    const s = peopleSourceList().find((x) => x.key === key);
+    if (!s) return "";
+    const archived = s.status === "archived";
+    return `<div class="src-mgr"><div class="tf-h">${archived ? "Archived source" : "Manage source"}</div>
+      ${archived ? `<p class="small">Archived ${esc(s.archived?.at ? when(s.archived.at) : "")} by <b>${esc(s.archived?.by || "?")}</b>: ${esc(s.archived?.reason || "")}</p>` : ""}
+      <p class="small">${archived ? "" : "If removed: "}${impactBrief(s)}</p>
+      <button type="button" class="btn btn-sm ${archived ? "btn-primary" : "src-archive"}" data-src-dialog="${esc(key)}">${archived ? "Restore…" : "Remove…"}</button></div>`;
+  }
+  function wireSourceManager(root) {
+    $$("[data-src-dialog]", root).forEach((b) => b.addEventListener("click", () => sourceDialog(b.dataset.srcDialog)));
+    $$("[data-cand]", root).forEach((b) => b.addEventListener("click", () => candidateDialog(b.dataset.cand, b.dataset.candAct)));
+    $$("[data-add-source]", root).forEach((b) => b.addEventListener("click", addSourceDialog));
+  }
+  const SOURCE_DONE = {
+    archive: "Requested. GitHub records the change and rebuilds people gold without this source (about 6–8 minutes). A “New data published” banner appears here when it is live.",
+    restore: "Requested. GitHub records the change and rebuilds people gold with this source (about 6–8 minutes). A “New data published” banner appears here when it is live.",
+    preview: "Requested. GitHub reads the sheet on the next people run (about 6–8 minutes). Its impact then shows on this page under “In preview”; people gold does not change until you connect it.",
+    connect: "Requested. GitHub records the change and rebuilds people gold with the new source (about 6–8 minutes).",
+    discard: "Requested. The sheet is forgotten on the next run.",
+  };
+  async function manageSource(action, values = {}) {
     const repo = D.jobs.workflow.repository, file = "people-sources.yml", token = store.get("im_gh_token");
     const page = `https://github.com/${repo}/actions/workflows/${file}`;
+    const inputs = { action, ...Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "" && v != null).map(([k, v]) => [k, String(v)])) };
     if (!token) {
-      try { await navigator.clipboard.writeText(key); } catch { /* the key is shown below */ }
+      const list = Object.entries(inputs).map(([k, v]) => `${k} = ${v}`).join("\n");
+      copyNow(list);
       window.open(page, "_blank", "noopener");
-      return `GitHub opened: click “Run workflow”, choose “${action}”, paste the source key “${key}”${reason ? " and the reason" : ""}, then Run.`;
+      return { ok: true, text: `GitHub opened in a new tab: click “Run workflow”, fill in ${Object.entries(inputs).map(([k, v]) => `${k}: ${v}`).join(", ")} (copied for you), then Run.` };
     }
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${file}/dispatches`, {
-        method: "POST", headers: { ...ghHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ ref: "main", inputs: { action, source: key, reason } }),
+        method: "POST", headers: { ...ghHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ ref: "main", inputs }),
       });
-      if (res.status === 204) return `Requested: ${action} “${key}”. GitHub commits the change and rebuilds people gold (about 6–8 minutes); a “New data published” banner appears when it is live.`;
-      if (res.status === 401 || res.status === 403) return "GitHub refused the token (it needs Actions: Read and write on this repository).";
-      return `GitHub answered ${res.status}. Try again, or run the workflow on GitHub.`;
+      if (res.status === 204) return { ok: true, text: SOURCE_DONE[action] };
+      if (res.status === 401 || res.status === 403) return { ok: false, text: "GitHub refused the token (it needs Actions: Read and write on this repository)." };
+      if (res.status === 422) return { ok: false, text: "GitHub did not accept the request. The workflow on main may be older than this page: try again after the next deploy, or run it on GitHub." };
+      return { ok: false, text: `GitHub answered ${res.status}. Try again, or run the workflow on GitHub.` };
     } catch {
-      return "Could not reach GitHub. Check your connection.";
+      return { ok: false, text: "Could not reach GitHub. Check your connection." };
     }
   }
 
@@ -2379,7 +2846,7 @@
             <button type="button" class="icon-btn" id="lin-close" aria-label="Close">✕</button></header>
           <p class="small">${esc(n.desc || "")}</p>
           ${n.url ? `<p><a class="lbtn" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${icon("ext", 11)} Open</a></p>` : ""}
-          ${n.kind === "source" && n.key ? sourceManager(n.key, n.label, n.archived) : ""}
+          ${n.kind === "source" && n.key ? sourceManager(n.key) : ""}
           ${inE(id).length ? `<div class="tf-h">Comes from</div><ul class="lin-list">${inE(id).map((e) => `<li>${nodeLink(e.from)}${e.count != null ? ` <span class="muted small">${fmtInt(e.count)}</span>` : ""}</li>`).join("")}</ul>` : ""}
           ${outE(id).length ? `<div class="tf-h">Feeds</div><ul class="lin-list">${outE(id).map((e) => `<li>${nodeLink(e.to)}${e.count != null ? ` <span class="muted small">${fmtInt(e.count)}</span>` : ""}</li>`).join("")}</ul>` : ""}
           ${cols.length ? `<div class="tf-h">${n.kind === "source" ? "Columns used" : "Columns"}</div><ul class="lin-list cols">${cols.map(([k, v]) => n.kind === "source"
@@ -2599,28 +3066,37 @@
 
   function peopleSources(P) {
     const st = (s) => (s === "read" ? "ok" : s === "unreachable" ? "unreachable" : s === "archived" ? "skipped" : "warn");
-    const pairs = (P.gold?.mentorship?.sources || []).map((s) => ({ ...s, label: `${s.program}_PAIRING`, pairing: true }));
-    const rows = [...P.sources, ...pairs];
+    const rows = peopleSourceList();
+    const cands = P.candidates || [];
     const nArch = rows.filter((s) => s.status === "archived").length;
-    setTimeout(() => {
-      $$("[data-manage]").forEach((b) => b.addEventListener("click", () => {
-        const tr = $(`#mgr-${CSS.escape(b.dataset.manage)}`);
-        tr.hidden = !tr.hidden;
-        if (!tr.hidden && !tr.dataset.wired) { wireSourceManager(tr); tr.dataset.wired = "1"; }
-      }));
-    }, 0);
-    return `<div class="callout"><b>${rows.length - nArch} active, ${nArch} archived.</b> Archiving a source stops reading it: people gold, the tree, every count and the lineage are rebuilt without it on the next run. Every change is committed to <code>config/people_sources_state.yml</code> (who, when, why) and can be restored.</div>
-      <div class="table-wrap" style="margin-bottom:16px"><table><thead><tr><th>Source</th><th>Label</th><th>Status</th><th class="num">Rows</th><th class="num">Excluded</th><th>Columns used</th><th>Manage</th></tr></thead><tbody>
-      ${rows.map((s) => `<tr class="${s.status === "archived" ? "row-archived" : ""}"><td>${icon("sheet")} <a href="https://docs.google.com/spreadsheets/d/${esc(s.spreadsheet_id)}" target="_blank" rel="noopener">${esc(s.title)}</a><div class="muted small mono">${esc(s.key)}</div></td>
+    // Columns read from the sheet: folded under the source name, so the impact and the Manage button stay in view.
+    const columnsUsed = (s) => {
+      if (s.pairing) return s.status === "read" ? `<div class="muted small">${fmtInt(s.links || 0)} pairs linked</div>` : "";
+      const used = Object.entries(s.mapped_columns || {}).filter(([, v]) => v);
+      return `${used.length ? `<details class="src-cols small"><summary>${used.length} column${used.length > 1 ? "s" : ""} read</summary>${used.map(([k, v]) => `<span class="nowrap"><code>${esc(k)}</code> ← ${esc(v)}</span>`).join(", ")}</details>` : ""}
+        ${(s.dummy_columns || []).length ? `<div class="small" style="color:var(--warning)">Dummy columns ignored: ${s.dummy_columns.map(esc).join(", ")}</div>` : ""}`;
+    };
+    setTimeout(() => wireSourceManager($("#content")), 0);
+    return `<div class="callout src-bar"><div><b>${rows.length - nArch} active, ${nArch} archived${cands.length ? `, ${cands.length} in preview` : ""}.</b> Add or remove a sheet here. You always see what it does to people gold first: how many people join or leave, and who gains or loses a role. Every change is recorded in <code>config/people_sources_state.yml</code> (who, when, why) and can be undone.</div>
+        <button type="button" class="btn btn-primary" data-add-source>${icon("ingest", 12)} Connect a spreadsheet</button></div>
+      ${cands.length ? `<h2 class="section-title">In preview <span class="muted small">· read by the last run, not in people gold</span></h2>
+        <div class="cand-list">${cands.map((c) => `<div class="card cand"><div class="cand-head"><div>${icon("sheet")} <a href="https://docs.google.com/spreadsheets/d/${esc(c.spreadsheet_id)}" target="_blank" rel="noopener">${esc(c.title)}</a>
+            <div class="muted small">${esc(roleName(c.label))} · tab “${esc(c.tab)}” · added ${esc(when(c.added?.at))} by ${esc(c.added?.by || "?")}${c.added?.note ? ` · ${esc(c.added.note)}` : ""}</div></div>
+            <div class="cand-actions">${c.status === "read" && c.impact?.has_email_column ? `<button type="button" class="btn btn-sm btn-primary" data-cand="${esc(c.key)}" data-cand-act="connect">Connect…</button>` : ""}
+              <button type="button" class="btn btn-sm" data-cand="${esc(c.key)}" data-cand-act="discard">Discard…</button></div></div>
+          ${candidateImpactHtml(c)}</div>`).join("")}</div>` : ""}
+      <h2 class="section-title">Sources <span class="muted small">· ${fmtInt(P.kpis.people)} people in people gold</span></h2>
+      <div class="table-wrap" style="margin-bottom:16px"><table class="src-table"><thead><tr><th>Source</th><th>Label</th><th>Status</th><th class="num">Rows</th><th class="num">Excluded</th><th>If removed</th><th>Manage</th></tr></thead><tbody>
+      ${rows.map((s) => `<tr class="${s.status === "archived" ? "row-archived" : ""}"><td>${icon("sheet")} <a href="https://docs.google.com/spreadsheets/d/${esc(s.spreadsheet_id)}" target="_blank" rel="noopener">${esc(s.title)}</a><div class="muted small mono">${esc(s.key)}${s.added ? " · added from the site" : ""}</div>
+          ${columnsUsed(s)}</td>
         <td class="mono small">${esc(s.label)}</td><td>${badge(st(s.status), s.status)}${s.error ? `<div class="muted small" style="max-width:280px">${esc(s.error)}</div>` : ""}
           ${s.archived ? `<div class="muted small">${esc(when(s.archived.at))} by ${esc(s.archived.by)}<br>${esc(s.archived.reason)}</div>` : ""}</td>
         <td class="num">${fmtInt(s.rows)}</td><td class="num">${s.excluded == null ? "–" : fmtInt(s.excluded)}</td>
-        <td class="small">${s.pairing ? `${fmtInt(s.links || 0)} pairs linked` : Object.entries(s.mapped_columns || {}).filter(([, v]) => v).map(([k, v]) => `<span class="nowrap"><code>${esc(k)}</code> ← ${esc(v)}</span>`).join(", ")}${(s.dummy_columns || []).length ? `<div style="color:var(--warning)">Dummy columns ignored: ${s.dummy_columns.map(esc).join(", ")}</div>` : ""}</td>
-        <td><button type="button" class="btn btn-sm" data-manage="${esc(s.key)}">${s.status === "archived" ? "Restore…" : "Archive…"}</button></td></tr>
-        <tr id="mgr-${esc(s.key)}" hidden><td colspan="7">${sourceManager(s.key, s.title, s.archived)}</td></tr>`).join("")}
+        <td class="small nowrap">${impactBrief(s)}</td>
+        <td><button type="button" class="btn btn-sm" data-src-dialog="${esc(s.key)}">${s.status === "archived" ? "Restore…" : "Remove…"}</button></td></tr>`).join("")}
       </tbody></table></div>
       <div class="card"><h3>Looked at, not used</h3><ul class="list-plain">${(P.not_used || []).map((n) => `<li><b>${esc(n.title)}</b>: <span class="muted">${esc(n.reason)}</span></li>`).join("")}</ul>
-        <p class="muted small" style="margin:8px 0 0">Sources and their column names are in <code>config/people.yml</code>. A sheet the service account can't open shows as <b>unreachable</b>. New sources follow <code>docs/DATA_SOURCE_RULES.md</code>.</p></div>`;
+        <p class="muted small" style="margin:8px 0 0">Sources and their column names are in <code>config/people.yml</code>; sheets connected here are in <code>config/people_sources_state.yml</code>. A sheet the service account can't open shows as <b>unreachable</b>. New sources follow <code>docs/DATA_SOURCE_RULES.md</code>.</p></div>`;
   }
 
   function peopleRunsView(P, runId) { return peopleRunsPage(P, runId); }

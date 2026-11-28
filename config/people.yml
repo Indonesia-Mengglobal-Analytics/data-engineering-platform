@@ -214,6 +214,11 @@ people:
   # events attended and mentees mentored. Never email, phone, LinkedIn or birth data. false removes the file.
   publish_directory: true
 
+  # University logos on the tree, the table and the person panel: the icon each university publishes on its own
+  # website (config/universities.yml gives the website), fetched by the job and kept in the sealed brand.json.
+  # Nothing is fetched in the browser. false keeps the names and flags and draws initials instead of logos.
+  university_logos: true
+
   # Known but not used, and why (shown on the People page).
   not_used:
     - {title: "keynote_speakers.csv", reason: "Only a phone column: no email or name to identify a person"}

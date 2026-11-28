@@ -43,46 +43,98 @@ provinces:
   Papua Pegunungan: {region: Papua, aliases: [papua pegunungan, highland papua], cities: [wamena, jayawijaya]}
   Papua Selatan: {region: Papua, aliases: [papua selatan, south papua], cities: [merauke]}
 
-# Countries: canonical name, world region, aliases (English, Bahasa Indonesia, codes).
+# Countries: canonical name, ISO 3166 two-letter code (the flag is site/assets/flags/<code>.svg), world region,
+# aliases (English, Bahasa Indonesia, codes).
 countries:
-  Indonesia: {region: Southeast Asia, aliases: [indonesia, id, idn, ri, republik indonesia]}
-  Singapore: {region: Southeast Asia, aliases: [singapore, singapura, sg]}
-  Malaysia: {region: Southeast Asia, aliases: [malaysia, my, kuala lumpur]}
-  Thailand: {region: Southeast Asia, aliases: [thailand, bangkok]}
-  Philippines: {region: Southeast Asia, aliases: [philippines, filipina, manila]}
-  Vietnam: {region: Southeast Asia, aliases: [vietnam, viet nam]}
-  Brunei: {region: Southeast Asia, aliases: [brunei, brunei darussalam]}
-  Japan: {region: East Asia, aliases: [japan, jepang, tokyo, kyoto, osaka, jp]}
-  South Korea: {region: East Asia, aliases: [south korea, korea selatan, korea, republic of korea, seoul, kr]}
-  China: {region: East Asia, aliases: [china, tiongkok, cina, prc, beijing, shanghai]}
-  Hong Kong: {region: East Asia, aliases: [hong kong, hongkong, hk]}
-  Taiwan: {region: East Asia, aliases: [taiwan, taipei]}
-  India: {region: South Asia, aliases: [india]}
-  United Kingdom: {region: Europe, aliases: [united kingdom, uk, u k, inggris, england, great britain, britain, scotland, wales, london, edinburgh, manchester, oxford, cambridge uk, gb]}
-  Netherlands: {region: Europe, aliases: [netherlands, the netherlands, belanda, holland, nederland, amsterdam, delft, leiden, utrecht, rotterdam, groningen, wageningen, nl]}
-  Germany: {region: Europe, aliases: [germany, jerman, deutschland, berlin, munich, munchen, de]}
-  France: {region: Europe, aliases: [france, perancis, prancis, paris]}
-  Belgium: {region: Europe, aliases: [belgium, belgia, leuven, brussels]}
-  Switzerland: {region: Europe, aliases: [switzerland, swiss, swiss confederation, zurich, swiss federal, geneva]}
-  Austria: {region: Europe, aliases: [austria, vienna, wina]}
-  Sweden: {region: Europe, aliases: [sweden, swedia, stockholm, lund]}
-  Denmark: {region: Europe, aliases: [denmark, denmark kingdom, copenhagen, denmark dk]}
-  Norway: {region: Europe, aliases: [norway, norwegia, oslo]}
-  Finland: {region: Europe, aliases: [finland, finlandia, helsinki]}
-  Ireland: {region: Europe, aliases: [ireland, irlandia, dublin]}
-  Italy: {region: Europe, aliases: [italy, italia, milan, rome]}
-  Spain: {region: Europe, aliases: [spain, spanyol, madrid, barcelona]}
-  Portugal: {region: Europe, aliases: [portugal, lisbon]}
-  Hungary: {region: Europe, aliases: [hungary, hungaria, budapest]}
-  Czech Republic: {region: Europe, aliases: [czech republic, czechia, ceko, prague]}
-  Poland: {region: Europe, aliases: [poland, polandia, warsaw]}
-  Russia: {region: Europe, aliases: [russia, rusia, moscow]}
-  Turkey: {region: Middle East, aliases: [turkey, turki, turkiye, istanbul, ankara]}
-  Saudi Arabia: {region: Middle East, aliases: [saudi arabia, arab saudi, saudi, riyadh, jeddah]}
-  United Arab Emirates: {region: Middle East, aliases: [united arab emirates, uae, uni emirat arab, dubai, abu dhabi]}
-  Qatar: {region: Middle East, aliases: [qatar, doha]}
-  Egypt: {region: Middle East, aliases: [egypt, mesir, cairo]}
-  United States: {region: North America, aliases: [united states, united states of america, usa, us, u s, u s a, amerika, amerika serikat, as, america]}
-  Canada: {region: North America, aliases: [canada, kanada, toronto, vancouver, montreal]}
-  Australia: {region: Oceania, aliases: [australia, sydney, melbourne, brisbane, perth, canberra, adelaide, au]}
-  New Zealand: {region: Oceania, aliases: [new zealand, selandia baru, nz, auckland, wellington]}
+  Indonesia: {iso: ID, region: Southeast Asia, aliases: [indonesia, id, idn, ri, republik indonesia]}
+  Singapore: {iso: SG, region: Southeast Asia, aliases: [singapore, singapura, sg]}
+  Malaysia: {iso: MY, region: Southeast Asia, aliases: [malaysia, my, kuala lumpur]}
+  Thailand: {iso: TH, region: Southeast Asia, aliases: [thailand, bangkok]}
+  Philippines: {iso: PH, region: Southeast Asia, aliases: [philippines, filipina, manila]}
+  Vietnam: {iso: VN, region: Southeast Asia, aliases: [vietnam, viet nam]}
+  Brunei: {iso: BN, region: Southeast Asia, aliases: [brunei, brunei darussalam]}
+  Japan: {iso: JP, region: East Asia, aliases: [japan, jepang, tokyo, kyoto, osaka, jp]}
+  South Korea: {iso: KR, region: East Asia, aliases: [south korea, korea selatan, korea, republic of korea, seoul, kr]}
+  China: {iso: CN, region: East Asia, aliases: [china, tiongkok, cina, prc, beijing, shanghai]}
+  Hong Kong: {iso: HK, region: East Asia, aliases: [hong kong, hongkong, hk]}
+  Taiwan: {iso: TW, region: East Asia, aliases: [taiwan, taipei]}
+  India: {iso: IN, region: South Asia, aliases: [india]}
+  United Kingdom: {iso: GB, region: Europe, aliases: [united kingdom, uk, u k, inggris, england, great britain, britain, scotland, wales, london, edinburgh, manchester, oxford, cambridge uk, gb]}
+  Netherlands: {iso: NL, region: Europe, aliases: [netherlands, the netherlands, belanda, holland, nederland, amsterdam, delft, leiden, utrecht, rotterdam, groningen, wageningen, nl]}
+  Germany: {iso: DE, region: Europe, aliases: [germany, jerman, deutschland, berlin, munich, munchen, de]}
+  France: {iso: FR, region: Europe, aliases: [france, perancis, prancis, paris]}
+  Belgium: {iso: BE, region: Europe, aliases: [belgium, belgia, leuven, brussels]}
+  Switzerland: {iso: CH, region: Europe, aliases: [switzerland, swiss, swiss confederation, zurich, swiss federal, geneva]}
+  Austria: {iso: AT, region: Europe, aliases: [austria, vienna, wina]}
+  Sweden: {iso: SE, region: Europe, aliases: [sweden, swedia, stockholm, lund]}
+  Denmark: {iso: DK, region: Europe, aliases: [denmark, denmark kingdom, copenhagen, denmark dk]}
+  Norway: {iso: "NO", region: Europe, aliases: [norway, norwegia, oslo]}
+  Finland: {iso: FI, region: Europe, aliases: [finland, finlandia, helsinki]}
+  Ireland: {iso: IE, region: Europe, aliases: [ireland, irlandia, dublin]}
+  Italy: {iso: IT, region: Europe, aliases: [italy, italia, milan, rome]}
+  Spain: {iso: ES, region: Europe, aliases: [spain, spanyol, madrid, barcelona]}
+  Portugal: {iso: PT, region: Europe, aliases: [portugal, lisbon]}
+  Hungary: {iso: HU, region: Europe, aliases: [hungary, hungaria, budapest]}
+  Czech Republic: {iso: CZ, region: Europe, aliases: [czech republic, czechia, ceko, prague]}
+  Poland: {iso: PL, region: Europe, aliases: [poland, polandia, warsaw]}
+  Russia: {iso: RU, region: Europe, aliases: [russia, rusia, moscow]}
+  Turkey: {iso: TR, region: Middle East, aliases: [turkey, turki, turkiye, istanbul, ankara]}
+  Saudi Arabia: {iso: SA, region: Middle East, aliases: [saudi arabia, arab saudi, saudi, riyadh, jeddah]}
+  United Arab Emirates: {iso: AE, region: Middle East, aliases: [united arab emirates, uae, uni emirat arab, dubai, abu dhabi]}
+  Qatar: {iso: QA, region: Middle East, aliases: [qatar, doha]}
+  Egypt: {iso: EG, region: Middle East, aliases: [egypt, mesir, cairo]}
+  United States: {iso: US, region: North America, aliases: [united states, united states of america, usa, us, u s, u s a, amerika, amerika serikat, as, america]}
+  Canada: {iso: CA, region: North America, aliases: [canada, kanada, toronto, vancouver, montreal]}
+  Australia: {iso: AU, region: Oceania, aliases: [australia, sydney, melbourne, brisbane, perth, canberra, adelaide, au]}
+  New Zealand: {iso: NZ, region: Oceania, aliases: [new zealand, selandia baru, nz, auckland, wellington]}
+  # More countries people study or live in. Aliases are names only (no city names), so free text is not over-matched.
+  Cambodia: {iso: KH, region: Southeast Asia, aliases: [cambodia, kamboja]}
+  Laos: {iso: LA, region: Southeast Asia, aliases: [laos, lao pdr]}
+  Myanmar: {iso: MM, region: Southeast Asia, aliases: [myanmar, burma]}
+  Timor-Leste: {iso: TL, region: Southeast Asia, aliases: [timor leste, timor-leste, east timor]}
+  Macau: {iso: MO, region: East Asia, aliases: [macau, macao]}
+  Mongolia: {iso: MN, region: East Asia, aliases: [mongolia]}
+  Pakistan: {iso: PK, region: South Asia, aliases: [pakistan]}
+  Bangladesh: {iso: BD, region: South Asia, aliases: [bangladesh]}
+  Sri Lanka: {iso: LK, region: South Asia, aliases: [sri lanka, srilanka]}
+  Nepal: {iso: NP, region: South Asia, aliases: [nepal]}
+  Kazakhstan: {iso: KZ, region: Central Asia, aliases: [kazakhstan]}
+  Uzbekistan: {iso: UZ, region: Central Asia, aliases: [uzbekistan]}
+  Azerbaijan: {iso: AZ, region: Central Asia, aliases: [azerbaijan]}
+  Greece: {iso: GR, region: Europe, aliases: [greece, yunani]}
+  Romania: {iso: RO, region: Europe, aliases: [romania, rumania]}
+  Bulgaria: {iso: BG, region: Europe, aliases: [bulgaria]}
+  Ukraine: {iso: UA, region: Europe, aliases: [ukraine, ukraina]}
+  Estonia: {iso: EE, region: Europe, aliases: [estonia]}
+  Latvia: {iso: LV, region: Europe, aliases: [latvia]}
+  Lithuania: {iso: LT, region: Europe, aliases: [lithuania, lituania]}
+  Slovakia: {iso: SK, region: Europe, aliases: [slovakia, slowakia]}
+  Slovenia: {iso: SI, region: Europe, aliases: [slovenia]}
+  Croatia: {iso: HR, region: Europe, aliases: [croatia, kroasia]}
+  Serbia: {iso: RS, region: Europe, aliases: [serbia]}
+  Iceland: {iso: IS, region: Europe, aliases: [iceland, islandia]}
+  Luxembourg: {iso: LU, region: Europe, aliases: [luxembourg, luksemburg]}
+  Malta: {iso: MT, region: Europe, aliases: [malta]}
+  Cyprus: {iso: CY, region: Europe, aliases: [cyprus, siprus]}
+  Iran: {iso: IR, region: Middle East, aliases: [iran]}
+  Iraq: {iso: IQ, region: Middle East, aliases: [iraq, irak]}
+  Jordan: {iso: JO, region: Middle East, aliases: [yordania, kingdom of jordan]}
+  Kuwait: {iso: KW, region: Middle East, aliases: [kuwait]}
+  Oman: {iso: OM, region: Middle East, aliases: [oman]}
+  Bahrain: {iso: BH, region: Middle East, aliases: [bahrain]}
+  Lebanon: {iso: LB, region: Middle East, aliases: [lebanon, libanon]}
+  Yemen: {iso: YE, region: Middle East, aliases: [yemen, yaman]}
+  Morocco: {iso: MA, region: Africa, aliases: [morocco, maroko]}
+  Tunisia: {iso: TN, region: Africa, aliases: [tunisia]}
+  Sudan: {iso: SD, region: Africa, aliases: [sudan]}
+  South Africa: {iso: ZA, region: Africa, aliases: [south africa, afrika selatan]}
+  Nigeria: {iso: NG, region: Africa, aliases: [nigeria]}
+  Kenya: {iso: KE, region: Africa, aliases: [kenya]}
+  Ghana: {iso: GH, region: Africa, aliases: [ghana]}
+  Ethiopia: {iso: ET, region: Africa, aliases: [ethiopia, etiopia]}
+  Mexico: {iso: MX, region: Latin America, aliases: [mexico, meksiko]}
+  Brazil: {iso: BR, region: Latin America, aliases: [brazil, brasil]}
+  Argentina: {iso: AR, region: Latin America, aliases: [argentina]}
+  Chile: {iso: CL, region: Latin America, aliases: [chile, chili]}
+  Colombia: {iso: CO, region: Latin America, aliases: [colombia, kolombia]}
+  Peru: {iso: PE, region: Latin America, aliases: [peru]}
