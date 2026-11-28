@@ -333,7 +333,10 @@ Use a random PIN, not a pattern. Changing `SITE_PIN` resets the run history show
 
 ## Setup
 
-1. **GitHub Pages:** Settings → Pages → Source: **GitHub Actions**.
+1. **GitHub Pages:** Settings → Pages → Source: **GitHub Actions**. Make **`main` the default branch** (Settings →
+   General → Default branch): GitHub runs schedules on the default branch, and only `main` may deploy to Pages. If
+   the default branch is something else, a scheduled run hands over to `main` and stops (job `handover`), so the
+   refresh still happens, as a second run.
 2. **Shared Drive for the lakehouse:** create a Shared Drive (or a folder in one), add the service account as
    **Content manager**, and put the folder ID in `config/platform.yml` → `storage.shared_drive_folder_id`.
    Without it, each run keeps the lakehouse only while it runs: no history, no spreadsheet outputs, no SQL previews.

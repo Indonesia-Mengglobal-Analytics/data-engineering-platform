@@ -353,3 +353,26 @@ def test_query_previews_are_read_only_and_expire(tmp_path):
     previews[0].write_text(json.dumps(data))
     cleaned = _query(lake, "", "--cleanup-only")
     assert cleaned.returncode == 0 and not previews[0].exists()
+
+
+def test_cleanup_without_a_shared_drive_is_not_a_failure():
+    """The half-hourly cleanup has nothing to delete until storage.shared_drive_folder_id is set; a query still fails."""
+    env = {k: v for k, v in os.environ.items() if k != "GOOGLE_SERVICE_ACCOUNT_JSON"}
+    run = lambda *a: subprocess.run([sys.executable, str(ROOT / "pipeline" / "query.py"), *a], env=env, capture_output=True, text=True)  # noqa: E731
+    assert run("--cleanup-only").returncode == 0
+    assert run("--sql", "SELECT 1").returncode == 1
+
+
+def test_scheduled_runs_hand_over_to_main():
+    """Schedules run on the default branch; only main may deploy to Pages. Off main, the run restarts itself on main."""
+    import yaml
+
+    for wf in ("pipeline.yml", "people.yml"):
+        jobs = yaml.safe_load((ROOT / ".github" / "workflows" / wf).read_text())["jobs"]
+        hand = jobs["handover"]
+        assert hand["if"] == "github.event_name == 'schedule' && github.ref != 'refs/heads/main'"
+        assert hand["permissions"] == {"actions": "write"}
+        assert f"gh workflow run {wf}" in hand["steps"][0]["run"] and "--ref main" in hand["steps"][0]["run"]
+        # Everything else runs exactly when the handover does not, so nothing is built twice or refused at deploy.
+        assert jobs["test"]["if"] == "github.event_name != 'schedule' || github.ref == 'refs/heads/main'"
+        assert jobs["build"]["needs"] == "test" and jobs["deploy"]["needs"] == "build"

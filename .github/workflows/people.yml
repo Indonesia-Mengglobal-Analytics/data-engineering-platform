@@ -53,7 +53,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A schedule always runs on the repository's default branch, and only main may deploy to Pages (the
+  # github-pages environment). When the default branch is not main, the scheduled run hands over to main
+  # and stops here, instead of building and then being refused at the deploy step.
+  handover:
+    if: github.event_name == 'schedule' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Run this workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run people.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   test:
+    if: github.event_name != 'schedule' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

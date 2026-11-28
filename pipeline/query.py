@@ -122,8 +122,10 @@ def main() -> int:
         storage = LocalStorage(Path(args.lakehouse))
         writer = LocalSheets(Path(args.lakehouse) / "sheets")
     else:
-        summary("No Shared Drive configured (storage.shared_drive_folder_id) and no --lakehouse: nothing to query.")
-        return 1
+        # No Shared Drive means no previews exist: the half-hourly cleanup has nothing to do, which is not a failure.
+        summary("No Shared Drive configured (storage.shared_drive_folder_id) and no --lakehouse: "
+                + ("no previews to delete." if args.cleanup_only else "nothing to query."))
+        return 0 if args.cleanup_only else 1
 
     removed = writer.cleanup("previews", retention)
     if removed:
