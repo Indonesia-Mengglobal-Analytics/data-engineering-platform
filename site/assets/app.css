@@ -80,7 +80,7 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .login { min-height: 100%; display: grid; place-items: center; padding: 16px; background: var(--bg-subtle); }
 .login-card { width: 100%; max-width: 420px; background: var(--bg); border: 1px solid var(--border-subtle); border-radius: 8px;
   box-shadow: var(--shadow); padding: 32px; display: grid; gap: 12px; text-align: center; }
-.login-logo { margin: 0 auto 4px; }
+.login-logo { margin: 0 auto 2px; border-radius: 50%; }
 .login-card h1 { font-size: 20px; }
 .login-card p { margin: 0; }
 .login-label { margin-top: 12px; font-weight: 600; text-align: left; }
@@ -793,3 +793,6 @@ tr.row-archived td { opacity: .65; }
 .src-table td:last-child, .src-table th:last-child { white-space: nowrap; }
 .hbar .lbl .flag { vertical-align: -1px; }
 .hbar-uni { display: inline-block; vertical-align: -4px; margin-right: 6px; }
+
+/* ---------- the IM logo (a white round badge: it sits on any background) ---------- */
+.brand img { border-radius: 50%; box-shadow: 0 0 0 1px var(--border-subtle); }

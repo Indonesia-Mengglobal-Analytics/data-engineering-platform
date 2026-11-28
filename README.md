@@ -185,8 +185,9 @@ a frozen header with filters, numbers as numbers, links as links, every column (
 Sheets (File → Import → Upload). **Open in Google Sheets** copies the table and opens a new sheet to paste into;
 **CSV** and **Copy** are there too. If the browser blocks copying or cannot build the workbook, the next format down
 is saved automatically, so an export always produces a file. Cells that start with `=`, `+`, `-` or `@` are written
-as text, never as formulas. The logo is `site/assets/logo.svg` (`logo.png` is its fallback): replace both to change
-it everywhere, including the tree's root node.
+as text, never as formulas. The logo is `site/assets/logo.png`, the official Indonesia Mengglobal logo taken from
+indonesiamengglobal.com (a white round badge, so it sits on light, dark and coloured backgrounds): replace that one
+file to change it on the sign-in page, the top bar, the browser tab, the tree's root node and the workbook.
 
 ### Flags and university logos
 

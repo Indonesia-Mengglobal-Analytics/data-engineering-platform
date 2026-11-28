@@ -329,4 +329,7 @@ def test_site_exports_a_real_spreadsheet_and_shows_impact_first():
                    "TREE.focus", "assets/flags/", "function loadBrand"):
         assert needle in js, needle
     assert "confirm(" not in js, "source changes use the impact dialog, not a bare confirm()"
-    assert (ROOT / "site" / "assets" / "logo.svg").exists() and (ROOT / "site" / "assets" / "logo.png").read_bytes().startswith(b"\x89PNG")
+    logo = (ROOT / "site" / "assets" / "logo.png").read_bytes()               # one file: sign-in, top bar, tab icon, tree root, workbook
+    assert logo.startswith(b"\x89PNG") and len(logo) < 200_000
+    html = (ROOT / "site" / "index.html").read_text()
+    assert "assets/logo.png" in html and "logo.svg" not in html + js

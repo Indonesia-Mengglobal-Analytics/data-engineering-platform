@@ -1412,21 +1412,14 @@
   }
   const xmlEsc = (v) => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
   const colLetter = (i) => { let s = ""; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
-  // The IM logo as PNG bytes for the workbook: drawn from assets/logo.svg; assets/logo.png is the fallback.
+  // The IM logo for the workbook (assets/logo.png, the official logo). No logo file: a workbook without a picture.
   async function logoPng() {
     try {
-      const svg = await (await fetch("assets/logo.svg")).text();
-      const img = new Image();
-      const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
-      const c = document.createElement("canvas"); c.width = c.height = 192;
-      c.getContext("2d").drawImage(img, 0, 0, 192, 192);
-      URL.revokeObjectURL(url);
-      const blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
-      if (blob) return new Uint8Array(await blob.arrayBuffer());
-    } catch { /* fall through to the PNG file */ }
-    try { const res = await fetch("assets/logo.png"); if (res.ok) return new Uint8Array(await res.arrayBuffer()); } catch { /* workbook without a logo */ }
-    return null;
+      const res = await fetch("assets/logo.png");
+      if (!res.ok) return null;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      return bytes[0] === 0x89 && bytes[1] === 0x50 ? bytes : null;      // PNG only: that is what the workbook declares
+    } catch { return null; }
   }
   // cells: [header row, ...rows]. about: [[item, value]]. Returns a Blob.
   async function buildXlsx({ title, subtitle, cells, about, sheet = "People" }) {
@@ -1444,6 +1437,7 @@
       const lens = rows.slice(0, 2000).map((r) => String(r[c] ?? "").length).sort((a, b) => a - b);
       return Math.max(8, Math.min(48, Math.max(String(h).length + 4, (lens[Math.floor(lens.length * 0.9)] || 0) + 2)));
     });
+    widths[0] = Math.max(widths[0], 12);      // room for the logo, which sits over the first column
     const out = [`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS} xmlns:r="${REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colLetter(ncol - 1)}${last}"/>`,
       `<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${HEAD_ROW}" topLeftCell="A${HEAD_ROW + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>`,
       `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`,
@@ -1474,9 +1468,9 @@
       { name: "xl/worksheets/sheet2.xml", data: aboutXml },
     ];
     if (png) {
-      const EMU = 9525 * 44;
+      const EMU = 9525 * 66;     // 66 px: the three banner rows
       files.push({ name: "xl/worksheets/_rels/sheet1.xml.rels", data: `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing1.xml"/></Relationships>` },
-        { name: "xl/drawings/drawing1.xml", data: `${X}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>76200</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="${EMU}" cy="${EMU}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="IM logo" descr="Indonesia Mengglobal"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${REL}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${EMU}" cy="${EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>` },
+        { name: "xl/drawings/drawing1.xml", data: `${X}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>76200</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>28575</xdr:rowOff></xdr:from><xdr:ext cx="${EMU}" cy="${EMU}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="IM logo" descr="Indonesia Mengglobal"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${REL}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${EMU}" cy="${EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>` },
         { name: "xl/drawings/_rels/drawing1.xml.rels", data: `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/image" Target="../media/image1.png"/></Relationships>` },
         { name: "xl/media/image1.png", data: png, store: true });
     }
@@ -1884,7 +1878,7 @@
     const uni = n.kind === "university" && !/not stated$/i.test(n.label);
     const logo = uni ? uniLogo(n.label) : null;
     const mid = NODE_H / 2;
-    const lead = n.kind === "root" ? `<image href="assets/logo.svg" x="8" y="${mid - 12}" width="24" height="24"/>`
+    const lead = n.kind === "root" ? `<image href="assets/logo.png" x="6" y="${mid - 14}" width="28" height="28"/>`
       : flag ? `<image href="${flag}" x="9" y="${mid - 7}" width="21" height="14" preserveAspectRatio="xMidYMid slice"/><rect class="tn-flag-edge" x="9" y="${mid - 7}" width="21" height="14" rx="1.5"/>`
       : logo ? `<rect class="tn-logo-bg" x="7" y="${mid - 12}" width="24" height="24" rx="5"/><image href="${logo}" x="9" y="${mid - 10}" width="20" height="20" preserveAspectRatio="xMidYMid meet"/>`
       : uni ? `<rect class="tn-mono" x="7" y="${mid - 12}" width="24" height="24" rx="5"/><text class="tn-mono-t" x="19" y="${mid + 3.2}" text-anchor="middle">${esc(uniInitials(n.label))}</text>` : "";
